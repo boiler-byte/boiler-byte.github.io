@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { deflateRawSync } = require('node:zlib');
 const root = path.resolve(__dirname,'..','workspace');
 const scope = 'https://example.test/project/workspace/';
 const handlers = {};
@@ -28,18 +29,41 @@ let now=Date.now();
 class Clock extends Date { static now(){ return now; } }
 const metadata=()=>({schema_version:2,version:manifestVersion,version_name:`${manifestVersion}.0.0`,offline:{mode,limitations:mode==='partial'?['API benötigt Internet']:[]},files:badFiles?['../other/app.js']:['app.js','style.css']});
 const requests=[];
+let archive = null;
+// Standard ZIP fixture with stored or raw-deflated entries.
+function zipFixture(files, method = 8) {
+  const chunks = [], central = [];
+  let offset = 0;
+  for (const [name, value] of Object.entries(files)) {
+    const raw = Buffer.from(value), filename = Buffer.from(name);
+    const packed = method === 8 ? deflateRawSync(raw) : raw;
+    let crc = 0xffffffff;
+    for (const b of raw) { crc ^= b; for (let j=0;j<8;j++) crc=(crc>>>1)^((crc&1)?0xedb88320:0); }
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const local = Buffer.alloc(30), entry = Buffer.alloc(46);
+    local.writeUInt32LE(0x04034b50); local.writeUInt16LE(20,4); local.writeUInt16LE(method,8);
+    local.writeUInt32LE(crc,14); local.writeUInt32LE(packed.length,18); local.writeUInt32LE(raw.length,22); local.writeUInt16LE(filename.length,26);
+    entry.writeUInt32LE(0x02014b50); entry.writeUInt16LE(20,4); entry.writeUInt16LE(20,6); entry.writeUInt16LE(method,10);
+    entry.writeUInt32LE(crc,16); entry.writeUInt32LE(packed.length,20); entry.writeUInt32LE(raw.length,24); entry.writeUInt16LE(filename.length,28); entry.writeUInt32LE(offset,42);
+    chunks.push(local,filename,packed); central.push(entry,filename); offset += local.length+filename.length+packed.length;
+  }
+  const dir=Buffer.concat(central), end=Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50); end.writeUInt16LE(central.length/2,8); end.writeUInt16LE(central.length/2,10); end.writeUInt32LE(dir.length,12); end.writeUInt32LE(offset,16);
+  return Buffer.concat([...chunks,dir,end]);
+}
 async function fetchMock(req,options){
   const href=key(req); requests.push({href,options});
   if(offline) throw Error('offline');
   if(blocked.has(href)) return new Response('missing',{status:404});
   const file=new URL(href).pathname;
+  if(file.endsWith('/offline.zip')) return archive ? new Response(archive,{headers:{'Content-Type':'application/zip'}}) : new Response('missing',{status:404});
   if(file.endsWith('boiler-room.json')) return new Response(invalidJSON?'invalid JSON':JSON.stringify(metadata()),{headers:{'Content-Type':'application/json','Cache-Control':privateManifest?'private, no-store':'no-cache'}});
   if(file.endsWith('repos.js') || file.endsWith('.ttf')) return new Response('missing',{status:404});
   return new Response(`${version}:${file}`,{headers:{'Content-Type':file.endsWith('.html')||file.endsWith('/')?'text/html':'text/plain'}});
 }
 const self={registration:{scope},clients:{async claim(){},async matchAll(){return [];}},addEventListener(type,handler){handlers[type]=handler;}};
 function startWorker(){
-  const context=vm.createContext({URL,Request,Response,Date:Clock,caches,fetch:fetchMock,self,console,importScripts(file){vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context);}});
+  const context=vm.createContext({URL,Request,Response,TextDecoder,DecompressionStream,Date:Clock,caches,fetch:fetchMock,self,console,importScripts(file){vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context);}});
   vm.runInContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),context);
 }
 startWorker();
@@ -72,9 +96,9 @@ const sibling={label:'Sibling',url:'https://example.test/OtherApp'};
   assert.equal(M.describe(base,scope,{...metadata(),offline:{mode:'none',limitations:[]}}).kind,'unsupported');
   const partial=M.describe(base,scope,{...metadata(),offline:{mode:'partial',limitations:['API']}});
   assert.equal(partial.pkg.mode,'partial'); assert.equal(partial.pkg.limitations[0],'API');
-  await caches.open(prefix+'shell-v49'); await caches.open('other-app-cache');
+  await caches.open(prefix+'shell-v50'); await caches.open('other-app-cache');
   await life('install'); await life('activate');
-  assert((await caches.keys()).includes(prefix+'shell-v50')); assert(!(await caches.keys()).includes(prefix+'shell-v49')); assert((await caches.keys()).includes('other-app-cache'));
+  assert((await caches.keys()).includes(prefix+'shell-v51')); assert(!(await caches.keys()).includes(prefix+'shell-v50')); assert((await caches.keys()).includes('other-app-cache'));
   offline=true;
   assert((await eventFetch(scope+'../js/toast.js')).ok);
   assert((await eventFetch(scope+'../css/toast.css')).ok);
@@ -237,5 +261,39 @@ const sibling={label:'Sibling',url:'https://example.test/OtherApp'};
   await assert.rejects(()=>eventFetch(pkg.entry,{mode:'navigate',destination:'iframe'}),/offline/);
   assert.equal((await eventFetch(remote.launchEntry)).status,404);
   assert((await caches.keys()).includes('other-app-cache'));
+  // ZIP-first: one manifest and one archive request, no individual assets.
+  offline=false; mode='full'; manifestVersion=3;
+  const files={'boiler-room.json':JSON.stringify(metadata()),'index.html':'<html>ZIP</html>','app.js':'const zipped = true;','style.css':'body { color: red; }'};
+  const zipURL=scope+'apps/demo/offline.zip';
+  for (const method of [0,8]) {
+    archive=zipFixture({...files,'extra.txt':'not declared'},method);
+    const start=requests.length;
+    const result=await message('install',{repo:base});
+    assert(result.response.ok); assert.equal(result.progress.at(-1).done,4);
+    assert.deepEqual(requests.slice(start).map(r=>r.href),[loc.manifest,zipURL]);
+    offline=true;
+    assert.equal(await (await eventFetch(pkg.entry)).text(),files['index.html']);
+    assert.match((await eventFetch(pkg.entry)).headers.get('Content-Type'),/text\/html/);
+    assert.match((await eventFetch(scope+'apps/demo/app.js')).headers.get('Content-Type'),/javascript/);
+    assert.match((await eventFetch(scope+'apps/demo/style.css')).headers.get('Content-Type'),/text\/css/);
+    await assert.rejects(()=>eventFetch(scope+'apps/demo/extra.txt'),/offline/);
+    offline=false;
+  }
+  const corrupt=zipFixture(files,0); corrupt[30+'boiler-room.json'.length]^=1;
+  for (const invalid of [null,Buffer.from('<html>404</html>'),corrupt,zipFixture({...files,'boiler-room.json':JSON.stringify({...metadata(),version:2})}),zipFixture({'boiler-room.json':files['boiler-room.json'],'index.html':files['index.html']}),zipFixture({...files,'../escape.js':'x'})]) {
+    archive=invalid;
+    const start=requests.length;
+    assert((await message('install',{repo:base})).response.ok);
+    assert.deepEqual(requests.slice(start).map(r=>r.href),[loc.manifest,zipURL,...pkg.files.filter(f=>f!==loc.manifest)]);
+  }
+  // Mirrored directory URL maps to index.html in the archive.
+  archive=zipFixture(files);
+  const start=requests.length;
+  const zippedMirror=(await message('install',{repo:sibling})).response;
+  assert(zippedMirror.ok);
+  assert.deepEqual(requests.slice(start).map(r=>r.href),[remote.manifest,remote.directory+'offline.zip']);
+  offline=true;
+  assert.equal(await (await eventFetch(zippedMirror.result.launchEntry)).text(),files['index.html']);
+  console.log('OK: ZIP stored/deflate, MIME types, missing/stale/corrupt/incomplete/unsafe ZIP fallback, no undeclared files, directory mirror.');
   console.log('OK: daily installed / weekly uninstalled checks, manual interval reset, offline cache, concurrent requests, schema 2 discovery, missing/unreachable manifests, modes, lifecycle, direct/mirrored offline assets, atomic update, repair, removal, isolation.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

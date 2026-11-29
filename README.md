@@ -1,16 +1,53 @@
-# Boiler Room – App-Plattform v50
+# Boiler Room – App-Plattform v51
 
 Vanilla JavaScript mit **klassischen `<script src="...">`-Dateien**. Keine ES-Module, keine Abhaengigkeiten, kein Build-Prozess.
 
 ## Installation
 
-Inhalt des ZIPs über den bisherigen v49-Projektstand kopieren. Die produktive `repos.js` (Plural) im Stammverzeichnis **erhalten** (die Workspace-Zuordnungen koennen wie unten beschrieben umbenannt werden). Sie wird von `index.html` weiterhin vor allen Modulen geladen:
+Inhalt des ZIPs über den bisherigen v50-Projektstand kopieren. Die produktive `repos.js` (Plural) im Stammverzeichnis **erhalten** (die Workspace-Zuordnungen koennen wie unten beschrieben umbenannt werden). Sie wird von `index.html` weiterhin vor allen Modulen geladen:
 
 ```html
 <script src="repos.js"></script>
 ```
 
 Ihre `originrepos` und `originrepogroups` haben weiterhin Vorrang vor den Fallback-Daten in `js/data.js`. Die Datei `repos.js` sowie eigene `img/`, `fonts/`, `icons/` und `manifest.json` sind nicht Teil dieses ZIPs und duerfen auf dem Host nicht geloescht werden.
+
+## Neu in v51: Offline-Installation per ZIP
+
+- Bei Installation, Aktualisierung und Reparatur wird wie bisher das Live-Manifest `boiler-room.json` validiert. Vor dem ersten Asset-Einzelabruf versucht der Service Worker, `offline.zip` im jeweiligen App-Verzeichnis herunterzuladen (z. B. `/Textanalyse/offline.zip`, nicht im Host-Stammverzeichnis).
+- Ist das Archiv gültig und vollständig, werden alle deklarierten Dateien daraus in den Paketcache übernommen. Bei einem gültigen ZIP fallen nur zwei HTTP-Anfragen an: Manifest und ZIP. Die regulären Versionsprüfungen laden weiterhin ausschließlich das Manifest.
+- Fehlende, nicht erreichbare, beschädigte, veraltete, unvollständige oder nicht unterstützte ZIP-Dateien führen automatisch zum bisherigen Einzel-Download. Es werden keine ZIP-Teildaten mit einzeln heruntergeladenen Dateien vermischt. Ein fehlgeschlagenes Update lässt das alte Paket erhalten.
+- `offline.zip` ist optional; das Manifest-Schema und bestehende Apps bleiben unverändert. Der Offline-Manager und die Toolbar verwenden denselben Ablauf. Neuer Shell-Cache `shell-v51`; installierte Pakete und Einstellungen bleiben erhalten.
+
+### `offline.zip` für eine App bereitstellen
+
+Das Archiv enthält die aktuelle `boiler-room.json` und alle erforderlichen statischen Dateien gemäß `files` sowie den HTML-Einstieg. Die Pfade beginnen direkt im App-Verzeichnis (kein zusätzlicher übergeordneter Ordner). Ein Verzeichnis-Einstieg `/App/` entspricht `index.html` im Archiv. Das Archiv selbst gehört nicht in `files`. Zusätzliche Archivdateien werden nicht in den Offline-Cache übernommen.
+
+Beispielstruktur:
+
+```text
+App/
+  boiler-room.json
+  index.html
+  app.js
+  style.css
+  offline.zip
+```
+
+Inhalt von `offline.zip`: `boiler-room.json`, `index.html`, `app.js`, `style.css`.
+
+Beispiel für einen GitHub-Actions-Schritt (im App-Verzeichnis, vor dem Pages-Upload; Dateiliste an die jeweilige App anpassen):
+
+```yaml
+- name: Offline-Paket erzeugen
+  run: |
+    rm -f offline.zip
+    zip -q -r offline.zip boiler-room.json index.html app.js style.css
+```
+
+Bei Unterordnern diese mit aufnehmen, z. B. `assets/`. Manifest, App-Dateien und ZIP gemeinsam aus demselben Build veröffentlichen. Die im ZIP enthaltene Manifest-JSON muss inhaltlich mit dem Live-Manifest übereinstimmen. Versionsnummer bei Paketänderungen erhöhen. Die mitgelieferte Offline-Demo enthält ein fertig erzeugtes `offline.zip`.
+
+ZIP-Unterstützung: unverschlüsselte Standard-ZIPs mit Stored oder Deflate, UTF-8-Dateinamen, maximal 64 MiB komprimiert und entpackt sowie 2.000 ZIP-Einträge (weiterhin höchstens 500 deklarierte Cache-URLs). Kein ZIP64, keine symbolischen Links oder Pfade außerhalb des App-Verzeichnisses. Deflate nutzt die native Browser-API `DecompressionStream('deflate-raw')`; falls sie nicht verfügbar ist, wird einzeln geladen. Dateien mit Querystrings nutzen ebenfalls den Einzel-Download. MIME-Typen werden im ZIP-Modus anhand der Dateiendung gesetzt; individuelle HTTP-Header der enthaltenen Dateien können aus einem ZIP nicht übernommen werden. Nur öffentlich offline speicherbare Dateien ins Archiv aufnehmen.
 
 ## Neu in v50: Workspace-App-Item-Layout
 
@@ -264,7 +301,7 @@ Keine Authentifizierung, Weiterleitungen (außer der üblichen Verzeichnis-URL, 
 
 Der Manager bleibt aus der Workspace-Sidebar erreichbar. Einzel-/Sammelbereitstellung, Reparatur, Versionsupdate und Entfernen bleiben erhalten. Updates werden atomar gespeichert; bei einem fehlgeschlagenen Download bleibt das alte Paket erhalten. Installierte Pakete können offline entfernt werden, ohne Favoriten oder App-Nutzerdaten zu löschen. Speicher ist browserprofilbezogen und kann vom Browser freigegeben werden.
 
-Produktive `repos.js` und eigene Ressourcen erhalten; `repo.offline` wird ignoriert und kann gelöscht werden. Jede kompatible App benötigt eine eigene `boiler-room.json`. Bestehende v24-Pakete werden nicht pauschal gelöscht; sie bleiben nur dann als Offline-Einstieg nutzbar, wenn ihre gespeicherte URL zu `repo.url` passt. Sie können nach dem Manifest-Update neu bereitgestellt oder entfernt werden. Aktuelle Shell: `shell-v50`. Nach dem Deployment alle alten Workspace-Tabs/PWA-Fenster schließen und online erneut öffnen, damit der neue Worker aktiviert wird.
+Produktive `repos.js` und eigene Ressourcen erhalten; `repo.offline` wird ignoriert und kann gelöscht werden. Jede kompatible App benötigt eine eigene `boiler-room.json`. Bestehende v24-Pakete werden nicht pauschal gelöscht; sie bleiben nur dann als Offline-Einstieg nutzbar, wenn ihre gespeicherte URL zu `repo.url` passt. Sie können nach dem Manifest-Update neu bereitgestellt oder entfernt werden. Aktuelle Shell: `shell-v51`. Nach dem Deployment alle alten Workspace-Tabs/PWA-Fenster schließen und online erneut öffnen, damit der neue Worker aktiviert wird.
 
 Beispiel: `workspace/apps/offline-demo/` enthält den Notizblock samt Manifest und Changelog. Bei produktiver `repos.js` kann er optional als normaler Repo-Eintrag mit `url: 'workspace/apps/offline-demo/index.html'` und `boiler_room_pwa: true` aufgenommen werden.
 

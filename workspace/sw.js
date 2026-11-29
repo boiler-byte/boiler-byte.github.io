@@ -1,11 +1,12 @@
 /* Workspace PWA + explicit offline app packages. Never cache arbitrary URLs/API calls. */
 'use strict';
 importScripts('offline-model.js');
+importScripts('offline-zip.js');
 const M = self.BoilerRoomOfflineModel;
 const scope = new URL(self.registration.scope);
 const url = path => new URL(path, scope).href;
 const prefix = M.prefix(scope);
-const shellCache = `${prefix}shell-v50`;
+const shellCache = `${prefix}shell-v51`;
 const dataCache = `${prefix}data-v1`;
 const indexCache = `${prefix}offline-index-v1`;
 const packagePrefix = `${prefix}offline-app-v1:`;
@@ -14,7 +15,7 @@ const font = url('../fonts/SpaceGrotesk-VariableFont_wght.ttf');
 const entry = url('index.html');
 const manager = url('offline.html');
 const shell = [entry, manager, url('workspace.css'), url('workspace.js'), url('pwa.js'),
-  url('offline-model.js'), url('offline-client.js'), url('offline-manager.js'), url('offline.css'),
+  url('offline-model.js'), url('offline-zip.js'), url('offline-client.js'), url('offline-manager.js'), url('offline.css'),
   url('../js/data.js'), url('../js/storage.js'), url('../js/favorites.js'), url('../js/search-relevance.js'), url('../js/toast.js'), url('../css/toast.css'),
   url('manifest.webmanifest'), url('icons/icon-192.png'), url('icons/icon-512.png'),
   url('icons/icon-maskable-512.png'), url('icons/apple-touch-icon.png')];
@@ -144,9 +145,16 @@ async function installPackage(repo, progress) {
   let done = 0;
   progress({ done, total: pkg.files.length });
   try {
+    // Prefer one static archive for all declared assets. Validate it completely
+    // before writing anything; an unavailable or unusable ZIP falls back to v50.
+    let bundled = null;
+    try {
+      const archive = await publicFile(new URL('offline.zip', pkg.directory).href);
+      bundled = await OfflineZip.responses(pkg, archive);
+    } catch (_) { /* Missing, stale, malformed or unsupported archive. */ }
     for (const file of pkg.files) {
       // Manifest and assets must come from the same discovery/install transaction.
-      const response = file === pkg.manifest ? found.response : await publicFile(file);
+      const response = file === pkg.manifest ? found.response : bundled ? bundled.get(file) : await publicFile(file);
       if (/(?:^|,)\s*(?:no-store|private)(?:\s|=|,|$)/i.test(response.headers.get('Cache-Control') || '')) throw new Error('Manifest darf nicht offline gespeichert werden.');
       if (file === pkg.canonicalEntry && !/\b(?:text\/html|application\/xhtml\+xml)\b/i.test(response.headers.get('Content-Type') || '')) {
         throw new Error('Der Offline-Einstieg muss ein HTML-Dokument sein.');
