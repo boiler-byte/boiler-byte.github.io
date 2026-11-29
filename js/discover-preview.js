@@ -89,8 +89,8 @@
         .find(item => item.dataset.label === id) || root.querySelector('.highlight-rail');
       fallback?.focus({ preventScroll: true });
     }
-    // Nur eigene Preview-Eintraege entfernen; der vorhandene Navigation-Anker
-    // der Bibliothek bleibt erhalten und wird nicht beeinflusst.
+    // Nur eigene Preview-Eintraege entfernen; die normale Browser-History
+    // bleibt ansonsten unveraendert.
     if (!skipHistory) {
       try {
         if (history.state?.[HISTORY_KEY]) history.back();

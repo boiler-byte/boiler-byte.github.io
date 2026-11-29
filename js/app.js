@@ -14,7 +14,6 @@
     B.filters.setup();
     B.search.setup();
     B.views.setup();
-    B.navigation.initialize();
     function refreshExternalFavorites() {
       B.favorites.load();
       B.favorites.loadOrder();

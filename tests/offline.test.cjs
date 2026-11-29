@@ -98,9 +98,9 @@ const sibling={label:'Sibling',boiler_room_pwa:true,url:'https://example.test/Ot
   assert.equal(partial.pkg.mode,'partial'); assert.equal(partial.pkg.limitations[0],'API');
   await caches.open(prefix+'shell-v50'); await caches.open('other-app-cache');
   await life('install'); await life('activate');
-  assert.equal((await message('workerVersion')).response.result.version,'v59');
+  assert.equal((await message('workerVersion')).response.result.version,'v66');
   assert.equal((await message('workerVersion',{},scope+'apps/demo/index.html')).response,undefined);
-  assert((await caches.keys()).includes(prefix+'shell-v59')); assert(!(await caches.keys()).includes(prefix+'shell-v50')); assert((await caches.keys()).includes('other-app-cache'));
+  assert((await caches.keys()).includes(prefix+'shell-v66')); assert(!(await caches.keys()).includes(prefix+'shell-v50')); assert((await caches.keys()).includes('other-app-cache'));
   offline=true;
   assert((await eventFetch(scope+'../js/toast.js')).ok);
   assert((await eventFetch(scope+'../css/toast.css')).ok);

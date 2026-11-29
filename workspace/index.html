@@ -118,6 +118,12 @@
   <dialog id="customAppDialog" class="custom-app-dialog" aria-labelledby="customAppTitle">
     <form id="customAppForm" class="custom-app-form">
       <header><h2 id="customAppTitle">Custom-App hinzufügen</h2><button id="customAppClose" class="icon-button" type="button" aria-label="Dialog schließen" title="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+      <label for="customAppKind">App-Typ</label>
+      <select id="customAppKind"><option value="web">Web-App</option><option value="android">Android-App</option></select>
+      <label for="customAppAndroidPackage" hidden>Android-Paketname</label>
+      <input id="customAppAndroidPackage" hidden placeholder="com.example.app" spellcheck="false" autocomplete="off">
+      <button id="customAppAndroidPicker" class="custom-secondary" type="button" hidden>Android App-Picker öffnen</button>
+      <p id="customAppAndroidHint" class="custom-status" hidden>Im Browser ist kein nativer App-Picker verfügbar. Paketnamen manuell eingeben. Es wird nur eine Verknüpfung gespeichert.</p>
       <label for="customAppUrl">URL</label>
       <input id="customAppUrl" type="url" placeholder="https://example.org/index.html" required autocomplete="url" spellcheck="false" autofocus>
       <label for="customAppLabel">Name <small>optional automatisch ermitteln</small></label>

@@ -1,16 +1,67 @@
-# Boiler Room – App-Plattform v59
+# Boiler Room – App-Plattform v65
 
 Vanilla JavaScript mit **klassischen `<script src="...">`-Dateien**. Keine ES-Module, keine Abhaengigkeiten, kein Build-Prozess.
 
 ## Installation
 
-Inhalt des ZIPs über den bisherigen v58-Projektstand kopieren. Die produktive `repos.js` (Plural) im Stammverzeichnis **erhalten** (die Workspace-Zuordnungen koennen wie unten beschrieben umbenannt werden). Sie wird von `index.html` weiterhin vor allen Modulen geladen:
+Inhalt des ZIPs über den bisherigen v64-Projektstand kopieren. Die produktive `repos.js` (Plural) im Stammverzeichnis **erhalten** (die Workspace-Zuordnungen koennen wie unten beschrieben umbenannt werden). Sie wird von `index.html` weiterhin vor allen Modulen geladen:
 
 ```html
 <script src="repos.js"></script>
 ```
 
 Ihre `originrepos` und `originrepogroups` haben weiterhin Vorrang vor den Fallback-Daten in `js/data.js`. Die Datei `repos.js` sowie eigene `img/`, `fonts/`, `icons/` und `manifest.json` sind nicht Teil dieses ZIPs und duerfen auf dem Host nicht geloescht werden.
+
+## Neu in v65: Workspace – neue Custom-Apps unter „Zuletzt verwendet“
+
+- Beim erfolgreichen Hinzufügen wird die neue Custom-App mit ihrer stabilen ID an den Anfang von `workspaceRecentApps` gesetzt. App, Favorit, Favoritenreihenfolge und Nutzungsliste werden gemeinsam gespeichert.
+- Die Workspace-Startseite zeigt die neue App sofort als erste zuletzt verwendete App, auch bei leerem bisherigem Verlauf oder in einem Gruppen-Workspace. Es wird keine App automatisch gestartet; Bearbeiten und Abbrechen ändern die Nutzungsliste nicht. Die bisherigen Favoriten und die Reihenfolge älterer Verlaufseinträge bleiben erhalten.
+- Shell-Cache `shell-v65`, Worker-Version `v65`. Regression: `python tests/custom-app.test.py`, `python tests/workspace-v55.test.py`, `python tests/workspace-v65.test.py`, `node --test tests/*.test.cjs`.
+
+## Versionshistorie (v64 und älter)
+
+## Neu in v64: Bibliothek – native Browser-Zurück-Navigation
+
+- Die Bibliothek erzeugt keine künstlichen History-Einträge mehr und erzwingt kein Browser-Vorwärts. Zurück wechselt weder Karten/Liste/Icons noch setzt es Suche oder Filter zurück.
+- Ansichten bleiben über das Ansichtsmenü wählbar und werden weiterhin gespeichert. Die eigene History der App-Vorschau unter Entdecken bleibt unverändert.
+- Bei einem Update im selben Tab können alte History-Einträge aus früheren Versionen noch vorhanden sein; sie werden nicht mehr abgefangen. Bei einem neuen Aufruf in einem neuen Tab entstehen keine solchen Einträge. Die alte Datei `js/navigation.js` wird nicht mehr geladen und kann auf dem Host entfernt werden.
+- Shell-Cache `shell-v64`, Worker-Version `v64`. Regression: `python tests/library-v64.test.py`, `python tests/library-v57.test.py`, `python tests/discover-v56.test.py`, `node --test tests/*.test.cjs`.
+
+## Versionshistorie (v63 und älter)
+
+## Neu in v63: Workspace – Leserichtung im Smartphone-Querformat
+
+- Linke Toolbar: Titel von unten nach oben; rechte Toolbar: Titel von oben nach unten. Nur der Titelblock wird gegenüber v62 um 180 Grad gedreht. Icons, Menü, Toolbar-Position und horizontale Titel bleiben unverändert.
+- Shell-Cache `shell-v63`, Worker-Version `v63`. Regression: `python tests/workspace-v63.test.py`, `python tests/workspace-v61.test.py`, `node --test tests/*.test.cjs`.
+
+## Versionshistorie (v62 und älter)
+
+## Neu in v62: Workspace – Toolbar-Titel
+
+- Im Smartphone-Querformat wird der Titelblock bei rechter Toolbar um 180 Grad gedreht (Leserichtung von unten nach oben); links bleibt die bisherige Richtung erhalten. Symbole und Menü bleiben unverändert.
+- Auch auf kleinen Bildschirmen sind App- und Workspace-Titel in der horizontalen Toolbar sichtbar. Bei Platzmangel werden lange Titel mit Ellipse gekürzt; Home bleibt zentriert.
+- Shell-Cache `shell-v62`, Worker-Version `v62`. Regression: `python tests/workspace-v62.test.py`, `python tests/workspace-v61.test.py`, `node --test tests/*.test.cjs`.
+
+## Versionshistorie (v61 und älter)
+
+## Neu in v61: Workspace – Smartphone-Querformat und Custom-App entfernen
+
+- Smartphone-Landscape (Querformat, bis 500 CSS-Pixel Höhe und 1100 CSS-Pixel Breite): Toolbar links statt oben bzw. rechts statt unten. App-Symbole und Bedienelemente bleiben aufrecht, der Titel wird vertikal mit Ellipse bei Platzmangel angezeigt. Das Menü öffnet zur App hin; die Positionseinstellung gilt in beiden Ausrichtungen. Safe-Area, Tastatur und reduzierte Bewegung werden berücksichtigt.
+- Im Edit-Modus heißt die Aktion für Custom-Apps „Entfernen“. Erst nach Bestätigung werden die App und ihre Referenzen (Favoriten, Reihenfolge, zuletzt verwendet und letzte App je Workspace) lokal entfernt. Bei in repos.js konfigurierten Custom-Apps wird die Entfernung lokal gemerkt, die veröffentlichte Datei bleibt unverändert. Bei kuratierten Apps bleibt „Favorit entfernen“ erhalten. Nicht favorisierte Custom-Apps können weiterhin favorisiert oder entfernt werden.
+- Keine automatische Löschung von Offline-Paketen oder App-Daten durch die Katalogentfernung. Bereits installierte Pakete bei Bedarf vor dem Entfernen der App über „Deinstallieren“ entfernen.
+- Shell-Cache `shell-v61`, Worker-Version `v61`. Regression: `python tests/workspace-v61.test.py`, `node --test tests/*.test.cjs`.
+
+## Versionshistorie (v60 und älter)
+
+## Neu in v60: Workspace – Custom-App-Icons
+
+- Icon-Erkennung ausschließlich anhand deklarierter `link rel="icon"` / `apple-touch-icon`-Angaben im App-HTML oder `icons[].src` im JSON-App-Manifest. Kein geratener `/favicon.ico`-Pfad, kein Open-Graph-Vorschaubild.
+- Für eine URL wie `https://maltee.dev/orbis` wird zuerst die app-lokale `/orbis/index.html` geprüft, danach die eingegebene URL. Ohne deklariertes HTML-Icon werden verlinkte Manifeste und bei Bedarf app-lokale `manifest.webmanifest` / `manifest.json` gelesen. Relative HTML-URLs beziehen sich auf die tatsächliche Dokument-URL (bzw. `<base href>`); Manifest-Icons auf die tatsächliche Manifest-URL, auch nach Redirects.
+- Keine lesbare Icon-Deklaration: Bildfeld bleibt ohne automatisch gesetzten Wert, Buchstaben-Fallback in der Vorschau. Manuelle URLs, eingefügte Bilder und gespeicherte Custom-Apps bleiben erhalten. CORS, Netzwerk und der bestehende 8-Sekunden-Abbruch begrenzen die Erkennung; kein Proxy und keine Zugangsdaten.
+- Shell-Cache `shell-v60`, Worker-Version `v60`. Vorhandene Einstellungen und Offline-Pakete bleiben erhalten.
+- Regression: `python tests/custom-app-v60.test.py`, `python tests/custom-app.test.py` und `node --test tests/*.test.cjs`.
+
+## Versionshistorie (v59 und älter)
 
 ## Neu in v59: Bibliothek – Filter-Chip-Fokus
 
@@ -138,7 +189,7 @@ Die folgenden Abschnitte dokumentieren frühere Stände. Aussagen zum Launcher u
 - `workspace`: boolesch, Standard `true`. `false` blendet die App aus dem Workspace einschließlich Suche, Favoritenansicht, Gruppen und Offline-Manager aus; die App bleibt im Launcher bzw. (bei eigenen Repos) in der Bibliothek verfügbar. Bereits installierte Pakete werden dabei nicht gelöscht.
 - `groups`: Array von Gruppen-IDs; auch ein leeres Array ist maßgeblich. Fehlt `groups`, sind alte `workspace`-Strings/Arrays und `group` noch als Fallback zulässig. `originrepogroups` definiert wie bisher Namen und Bilder. Gruppen können bei Custom-Apps lokal ergänzt werden.
 - Das Plus vor der Workspace-Suche öffnet einen Dialog: automatisch erzeugte ID, HTTP(S)-URL, Name, Schalter für `boiler_room_pwa`, Bildvorschau mit URL, Ermitteln, Bild einfügen (auch Strg+V) oder Bilddatei wählen. Eingefügte und ausgewählte Bilder werden lokal auf ein transparentes 256 × 256 Pixel großes Quadrat eingepasst und als WebP gespeichert. Externe Bild-URLs bleiben URLs; ihre Offline-Verfügbarkeit ist nicht garantiert.
-- Metadaten werden ohne fremden Proxy und ohne Zugangsdaten aus zugänglichem HTML gelesen (App-Name, Open Graph, Titel, Icon). Bei CORS-/Netzwerkblockade stehen Domain und `/favicon.ico` als Vorschlag zur Verfügung. Manuelle Eingaben haben Vorrang. Einbettung externer Seiten hängt von deren CSP-/X-Frame-Options-Headern ab. Zentrale Offline-Pakete bleiben auf kompatible Apps derselben Origin beschränkt; der Schalter allein hebt diese Grenze nicht auf.
+- Metadaten werden ohne fremden Proxy und ohne Zugangsdaten aus zugänglichem HTML gelesen (App-Name, Open Graph-Titel, Titel, Icon) und Icons aus dem App-Manifest ergänzt. Seit v60 wird bei CORS-/Netzwerkblockade nur die Domain als Namensvorschlag verwendet; ohne lesbare Icon-Deklaration aus HTML oder App-Manifest bleibt das Bildfeld leer. Manuelle Eingaben haben Vorrang. Einbettung externer Seiten hängt von deren CSP-/X-Frame-Options-Headern ab. Zentrale Offline-Pakete bleiben auf kompatible Apps derselben Origin beschränkt; der Schalter allein hebt diese Grenze nicht auf.
 - Beim Hinzufügen wird die App sofort als Favorit gespeichert. Die optionalen Gruppen sind mit der aktuellen Gruppe vorbelegt. Änderungen werden im Workspace über den gemeinsamen Browser-Speicher sichtbar. Die neue App lässt sich ohne Neuladen starten.
 - Neuer Shell-Cache `shell-v53`. Alle bisherigen Einstellungen und Offline-Pakete bleiben erhalten. Nach Deployment alle Workspace-Fenster schließen und online neu öffnen; aktive Worker-Version `v53` prüfen.
 
@@ -814,3 +865,11 @@ Geändert: `js/launcher.js`, `js/render.js`, `js/drag.js`, `js/storage.js` und `
 - Highlight-Intervall von 6 Sekunden geprueft; zusaetzlich Ablauf-/Pause-Tests mit einem beschleunigten Testintervall fuer Hover, Fokus, Kontakt, Scroll, Abschnittswechsel und reduzierte Bewegung.
 - Native mobile Touch-Swipes, CSS-Snap, Maus-Drag mit Nachlauf und unveraendertes vertikales Mausrad-Verhalten geprueft.
 - Die QA verwendet lokal eingebettete Projektdateien und rein fiktive Test-Repos. Die produktive `repos.js` ist nicht Bestandteil des ZIPs.
+
+## v66 - Workspace Custom-Apps: Web und Android
+
+Web-Apps werden wie bisher per URL hinzugefuegt. Android-Verknuepfungen speichern nur den Paketnamen, Namen und optional das Bild, keine APK oder App-Daten. Sie sind Favoriten und sofort unter Zuletzt verwendet sichtbar. PWA-Offline-Manager und iframe sind fuer Android-Verknuepfungen deaktiviert. Entfernen loescht nur die Verknuepfung.
+
+Eine normale Browser-PWA kann installierte Android-Apps nicht auflisten oder einen nativen App-Picker mit Rueckgabe aufrufen. Ohne nativen Host ist der Picker deshalb deaktiviert; der Paketname kann manuell eingegeben werden. Auf Android wird beim Start ein paketgebundener MAIN/LAUNCHER-Intent versucht. Browser und Ziel-App koennen diesen blockieren (insbesondere wegen BROWSABLE); ein erfolgreicher Start ist nicht garantiert. Auf anderen Systemen erscheint ein Hinweis.
+
+Optionaler Integrationsvertrag fuer einen vertrauenswuerdigen nativen Android-Host: `window.BoilerRoomAndroid.pickApp()` liefert synchron oder als Promise `{packageName, label}` oder `null` bei Abbruch; `launchApp(packageName)` startet die installierte App und liefert `false` bei Fehler. Der Host muss den nativen Picker, Paketpruefung und Start selbst implementieren und die Schnittstelle ausschliesslich der vertrauenswuerdigen Workspace-Seite bereitstellen, niemals fremden iframe-Inhalten. Kein Android-Host/APK ist in diesem ZIP enthalten. Der Chromium-Test simuliert diese Schnittstelle; ein echter Android-Picker und Intent-Start wurden nicht getestet.

@@ -16,6 +16,7 @@
     'toolbarMenuToggle', 'toolbarMenu', 'toolbarRecentSection', 'toolbarRecentApps', 'toolbarPositionToggle', 'toolbarMenuBackdrop', 'appStage'
   ].map(id => [id, $(id)]));
   const mobile = window.matchMedia('(max-width: 700px)');
+  const phoneLandscape = window.matchMedia('(orientation: landscape) and (max-height: 500px) and (max-width: 1100px)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const stageMotion = { duration: 320, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'both' };
   let activeSurface = null;
@@ -94,12 +95,16 @@
     } catch (_) { return null; }
   }
 
+  function androidPackage(repo) {
+    return repo?.custom === true && typeof repo.androidPackage === 'string' && /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(repo.androidPackage) ? repo.androidPackage : '';
+  }
+  function appAvailable(repo) { return Boolean(androidPackage(repo) || resolveURL(repo?.url)); }
   function catalogApps() {
-    return [...repoMap.values()].filter(repo => resolveURL(repo.url));
+    return [...repoMap.values()].filter(appAvailable);
   }
 
   function recentLabels() {
-    return B.storage.get('workspaceRecentApps').filter(label => resolveURL(repoMap.get(label)?.url));
+    return B.storage.get('workspaceRecentApps').filter(label => appAvailable(repoMap.get(label)));
   }
 
   function recordUsage(label) {
@@ -171,7 +176,7 @@
   }
   function updateAppItemStatus(button, repo) {
     const installed = Boolean(B.offline.localEntry(repo, offlineRecords.get(repoId(repo))));
-    const typeLabel = resolveURL(repo.url) ? (types[repo.type]?.label || repo.type || 'App') : 'Information';
+    const typeLabel = androidPackage(repo) ? 'Android-App' : resolveURL(repo.url) ? (types[repo.type]?.label || repo.type || 'App') : 'Information';
     button.classList.toggle('is-installed', installed);
     button.title = repo.label;
     // Keep the type and installation status accessible without visible secondary text.
@@ -271,7 +276,7 @@
     ui.homeSearchClear.hidden = !ui.homeSearch.value;
     renderHomeGrid(ui.homeApps, repos, query ? 'Keine passenden Apps gefunden.' : '');
     if (!query) {
-      const workspaceRepos = activeRepos.filter(repo => resolveURL(repo.url));
+      const workspaceRepos = activeRepos.filter(appAvailable);
       ui.homeWorkspaceCount.textContent = String(workspaceRepos.length);
       renderHomeGrid(ui.homeWorkspaceApps, workspaceRepos, 'Noch keine Apps in diesem Workspace. Suche im gesamten App-Katalog.');
     }
@@ -345,7 +350,9 @@
     if (changed) settleToolbarPosition();
     ui.workspace.classList.toggle('toolbar-bottom', bottom);
     ui.toolbarPositionToggle.setAttribute('aria-pressed', String(bottom));
-    const label = bottom ? 'Toolbar nach oben verschieben' : 'Toolbar nach unten verschieben';
+    const label = phoneLandscape.matches
+      ? (bottom ? 'Toolbar nach links verschieben' : 'Toolbar nach rechts verschieben')
+      : (bottom ? 'Toolbar nach oben verschieben' : 'Toolbar nach unten verschieben');
     ui.toolbarPositionToggle.title = label;
     ui.toolbarPositionToggle.setAttribute('aria-label', label);
     if (!motion) return;
@@ -353,8 +360,8 @@
     // their old positions without moving or recreating any iframe DOM nodes.
     const next = layers.map(layer => layer.getBoundingClientRect());
     const animations = layers.map((layer, index) => layer.animate([
-      { transform: `translateY(${previous[index].top - next[index].top}px)` },
-      { transform: 'translateY(0px)' }
+      { transform: `translate(${previous[index].left - next[index].left}px, ${previous[index].top - next[index].top}px)` },
+      { transform: 'translate(0px, 0px)' }
     ], { duration: 320, easing: 'cubic-bezier(.22,.61,.36,1)' }));
     toolbarAnimations = animations;
     Promise.all(animations.map(animation => animation.finished)).then(() => {
@@ -668,7 +675,28 @@
     };
     const note = text => { const p = document.createElement('p'); p.textContent = text; menu.append(p); };
     B.favorites.load();
-    action(B.favorites.isFavorite(repoId(repo)) ? 'Favorit entfernen' : 'Favorit hinzufügen', () => {
+    if (repo.custom === true) {
+      action('Entfernen', () => {
+        const packageNotice = offlineRecords.has(repoId(repo))
+          ? '\n\nDas installierte Offline-Paket bleibt erhalten. Bei Bedarf zuerst deinstallieren.' : '';
+        if (!window.confirm('Custom-App „' + repo.label + '“ aus dem Workspace und den Favoriten entfernen?' + packageNotice)) return;
+        try {
+          B.storage.removeCustomApp(repoId(repo));
+        } catch (error) {
+          current.error = error.message;
+          B.toast?.showMessage(error.message);
+          return;
+        }
+        closeEdit(false);
+        refreshFavorites(); flushHomeRefresh();
+        offlineInitial = refreshOffline();
+        B.toast?.showMessage('Custom-App „' + repo.label + '“ entfernt.');
+        (ui.homeSearchWrap.hidden ? ui.homeSearchToggle : ui.homeSearch).focus({ preventScroll: true });
+      }, busy);
+      if (!B.favorites.isFavorite(repoId(repo))) action('Favorit hinzufügen', () => {
+        B.favorites.toggleFavorite(repoId(repo)); closeEdit(false); refreshFavorites(); flushHomeRefresh();
+      }, busy);
+    } else action(B.favorites.isFavorite(repoId(repo)) ? 'Favorit entfernen' : 'Favorit hinzufügen', () => {
       B.favorites.toggleFavorite(repoId(repo)); closeEdit(false); refreshFavorites(); flushHomeRefresh();
     }, busy);
     action('Bearbeiten', () => {
@@ -914,6 +942,25 @@
     closeEdit(false);
     setToolbarMenu(false);
     const repo = repoMap.get(label) || null;
+    const pkg = androidPackage(repo);
+    if (pkg) {
+      if (!save) return;
+      if (typeof window.BoilerRoomAndroid?.launchApp !== 'function' && !/Android/i.test(navigator.userAgent)) {
+        B.toast?.showMessage('Android-Verknüpfungen können nur auf Android geöffnet werden.'); return;
+      }
+      recordUsage(repoId(repo)); renderHome(); renderToolbarRecent();
+      try {
+        if (typeof window.BoilerRoomAndroid?.launchApp === 'function') {
+          const result = await window.BoilerRoomAndroid.launchApp(pkg);
+          if (result === false) throw new Error('App nicht verfügbar');
+        } else {
+          const link = document.createElement('a');
+          link.href = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=' + pkg + ';end';
+          link.click();
+        }
+      } catch (_) { B.toast?.showMessage('Android-App konnte nicht geöffnet werden.'); }
+      return;
+    }
     const originalURL = resolveURL(repo?.url);
     if (repo?.workspace_iframe === false && originalURL) {
       // Stay in the current workspace. Opening must happen within the user
@@ -977,6 +1024,12 @@
     const previous = new Map(repoMap);
     const catalogChanged = loadCatalog();
     if (catalogChanged) {
+      // A removal in this or another tab invalidates cached references and controls.
+      const removed = [...previous.keys()].filter(id => !repoMap.has(id));
+      if (removed.length) {
+        state.lastApps = Object.fromEntries(Object.entries(state.lastApps).filter(([, id]) => !removed.includes(id)));
+        if (edit && removed.includes(repoId(edit.repo))) { finishPress(false); closeEdit(false); }
+      }
       // Do not reuse an iframe with stale URL, PWA opt-in or start mode.
       for (const [id, old] of previous) {
         const repo = repoMap.get(id);
@@ -1133,6 +1186,9 @@
   const handleViewport = () => { finishPress(false); closeEdit(); settleToolbarPosition(); settleFavoriteMotion(); setToolbarMenu(false); };
   if (mobile.addEventListener) mobile.addEventListener('change', handleViewport);
   else mobile.addListener(handleViewport);
+  const handleLandscape = () => { handleViewport(); syncToolbarPosition(); };
+  if (phoneLandscape.addEventListener) phoneLandscape.addEventListener('change', handleLandscape);
+  else phoneLandscape.addListener(handleLandscape);
   window.addEventListener('storage', event => {
     if (event.key === 'boilerRoom' || event.key === null) { refreshFavorites(); renderHome(); syncToolbarPosition(); if (!ui.toolbarMenu.hidden) renderToolbarRecent(); }
   });

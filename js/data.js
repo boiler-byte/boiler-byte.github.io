@@ -166,6 +166,7 @@
   const allRepos = () => {
     const custom = B.storage?.get('customApps') || [];
     const overrides = B.storage?.get('workspaceIframeOverrides') || {};
+    const removed = new Set(B.storage?.get('removedCustomAppIds') || []);
     const local = new Map(custom.map(repo => [repoId(repo), repo]));
     const merged = configuredRepos.map(repo => {
       const saved = repo.custom === true ? local.get(repoId(repo)) : null;
@@ -174,7 +175,7 @@
       if (!saved.img) delete result.img;
       return result;
     });
-    return uniqueRepos([...merged, ...custom]).map(repo => ({ ...repo,
+    return uniqueRepos([...merged, ...custom]).filter(repo => repo.custom !== true || !removed.has(repoId(repo))).map(repo => ({ ...repo,
       workspace_iframe: repo.custom !== true && Object.prototype.hasOwnProperty.call(overrides, repoId(repo))
         ? overrides[repoId(repo)] !== false : repo.workspace_iframe !== false }));
   };

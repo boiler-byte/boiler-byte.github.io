@@ -21,8 +21,4 @@
     libraryPage: document.getElementById('libraryPage'),
     aboutPage: document.getElementById('aboutPage')
   };
-  B.historyKeys = {
-    group: '__boilerRoomRepoGroup',
-    navigation: '__boilerRoomNavigation'
-  };
 })(window);

@@ -107,8 +107,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 @media (max-width: 700px) {
   .app-search input { font-size: 16px; }
   .toolbar { padding-inline: 7px; gap: 6px; }
-  /* Visually hide titles but retain the live region for assistive technology. */
-  .current-copy { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Keep the title visible without displacing the centered Home button. */
+  .current { gap: 6px; }
+  .current h1 { font-size: 14px; }
   .icon-button { width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -222,6 +223,51 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   .toolbar-menu-recent { flex: none; max-height: 96px; }
 }
 
+/* Smartphone landscape: keep the full stage height. The saved top/bottom
+   preference maps to left/right, without rotating the app or its popover. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1100px) {
+  .main { flex-direction: row; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .toolbar, .toolbar-bottom .toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+    width: var(--toolbar-height); min-height: 0;
+    padding: 7px 0; gap: 6px; border: 0;
+    border-right: 1px solid var(--border);
+  }
+  .toolbar-bottom .toolbar { border-right: 0; border-left: 1px solid var(--border); }
+  .current {
+    flex-direction: column; justify-self: stretch; align-self: stretch;
+    min-height: 0; gap: 6px; padding: 0 3px;
+  }
+  .current-copy {
+    min-height: 0; overflow: hidden;
+    writing-mode: vertical-rl; text-orientation: mixed;
+  }
+  /* Titles face the app: left reads bottom-to-top, right top-to-bottom. */
+  .workspace:not(.toolbar-bottom) .current-copy { transform: rotate(180deg); }
+  #homeApp { grid-column: 1; grid-row: 2; }
+  #toolbarMenuToggle { grid-column: 1; grid-row: 3; justify-self: center; align-self: end; }
+  #toolbarMenuToggle > svg { transform: rotate(90deg); }
+  .toolbar > .icon-button { width: 44px; height: 44px; }
+  .app-stage, .toolbar-bottom .app-stage { margin: 0; }
+  .toolbar-menu, .toolbar-bottom .toolbar-menu {
+    top: auto; bottom: 0; left: calc(100% + 6px); right: auto;
+    width: min(280px, calc(100vw - var(--toolbar-height) - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px));
+    max-height: calc(100% - 2px); overflow-y: auto;
+    box-shadow: 12px 0 38px #0009;
+  }
+  .toolbar-bottom .toolbar-menu { left: auto; right: calc(100% + 6px); box-shadow: -12px 0 38px #0009; }
+  .toolbar-menu-recent { flex: none; max-height: 96px; }
+  .toolbar-position-arrow, .toolbar-position-icon { transform: rotate(-90deg); }
+  .toolbar-bottom .toolbar-position-arrow, .toolbar-bottom .toolbar-position-icon { transform: rotate(90deg); }
+  .workspace ~ .toast-stack, .workspace.toolbar-bottom ~ .toast-stack {
+    bottom: max(1.2rem, env(safe-area-inset-bottom));
+    left: calc(var(--toolbar-height) + env(safe-area-inset-left) + 1.2rem);
+    width: min(390px, calc(100vw - var(--toolbar-height) - env(safe-area-inset-left) - env(safe-area-inset-right) - 2.4rem));
+  }
+  .workspace.toolbar-bottom ~ .toast-stack { left: max(1.2rem, env(safe-area-inset-left)); }
+}
+
 /* Group selection lives in the heading; the native select supports touch and keyboard. */
 .home-group-picker { position: relative; display: inline-flex; align-items: center; min-width: 0; gap: 6px; min-height: 36px; border-radius: 6px; }
 .home-group-picker h3 { overflow-wrap: anywhere; }
@@ -302,3 +348,6 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .custom-error { color: #ffb0a0; }
 .custom-app-form footer { justify-content: flex-end; margin-top: 8px; }
 @media (max-width: 450px) { .custom-app-form { padding: 15px; } .custom-image-preview { width: 58px; height: 58px; } .custom-image-buttons { gap: 5px; } }
+
+.custom-app-form [hidden] { display: none !important; }
+.custom-app-form select { min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--border); background: var(--surface); color: inherit; border-radius: 8px; font-size: 16px; }

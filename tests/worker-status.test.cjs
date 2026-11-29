@@ -19,7 +19,7 @@ class Worker extends Target {
   }
 }
 const scope='https://example.test/platform/workspace/';
-const a=new Worker('v52','activated'), b=new Worker('v59','installing');
+const a=new Worker('v52','activated'), b=new Worker('v60','installing');
 const reg=Object.assign(new Target(),{scope,active:a,waiting:null,installing:null});
 const sw=Object.assign(new Target(),{controller:a,register:async()=>reg});
 const elements={workerVersion:{textContent:''},workerUpdateNotice:{textContent:'',hidden:true}};
@@ -34,7 +34,7 @@ const flush=()=>new Promise(r=>setTimeout(r,30));
   b.state='installed';reg.installing=null;reg.waiting=b;b.emit('statechange');await flush();
   assert.match(elements.workerUpdateNotice.textContent,/wartet auf Aktivierung/);assert.equal(elements.workerVersion.textContent,'Aktiver Service Worker: v52');
   reg.waiting=null;reg.active=b;b.state='activated';sw.controller=b;sw.emit('controllerchange');await flush();
-  assert.equal(elements.workerVersion.textContent,'Aktiver Service Worker: v59');assert(elements.workerUpdateNotice.hidden);
+  assert.equal(elements.workerVersion.textContent,'Aktiver Service Worker: v60');assert(elements.workerUpdateNotice.hidden);
   reg.active=new Worker(null,'activated');sw.controller=reg.active;sw.emit('controllerchange');await flush();assert.match(elements.workerVersion.textContent,/älterer Worker ohne Versionskennung/);
   const label=window.BoilerRoom.offline.progressLabel;
   assert.match(label({phase:'zip-download',done:0,total:3}),/ZIP-Paket wird geladen/);

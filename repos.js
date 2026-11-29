@@ -162,7 +162,6 @@ const originrepos = [
     description: 'Für bis zu 3 Spieler.',
     type: 'game',
     workspace: 'multiplayer',
-    status: 'beta',
     featured: 'wide',
     url: 'https://boiler-byte.github.io/Gluecksrad/',
     year: 2026,

@@ -7,6 +7,7 @@
   const KEY = 'boilerRoom';
   const DEFAULTS = {
     customApps: [],
+    removedCustomAppIds: [],
     workspaceIframeOverrides: {},
     favorites: [],
     workspaceRecentApps: [],
@@ -46,11 +47,14 @@
     const seen = new Set();
     return (Array.isArray(value) ? value : []).flatMap(raw => {
       if (!isObject(raw) || typeof raw.id !== 'string' || !raw.id.trim() || typeof raw.label !== 'string' || !raw.label.trim() || seen.has(raw.id)) return [];
+      const android = raw.androidPackage != null;
+      if (android && (typeof raw.androidPackage !== "string" || !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(raw.androidPackage))) return [];
       let url;
-      try { url = new URL(raw.url); if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return []; } catch (_) { return []; }
+      if (!android) try { url = new URL(raw.url); if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return []; } catch (_) { return []; }
       seen.add(raw.id);
-      const app = { id: raw.id, label: raw.label.trim(), url: url.href, custom: true,
-        boiler_room_pwa: raw.boiler_room_pwa === true, workspace: raw.workspace !== false, workspace_iframe: raw.workspace_iframe !== false, groups: uniqueStrings(raw.groups) };
+      const app = { id: raw.id, label: raw.label.trim(), url: android ? "" : url.href, custom: true,
+        ...(android ? { androidPackage: raw.androidPackage } : {}),
+        boiler_room_pwa: !android && raw.boiler_room_pwa === true, workspace: raw.workspace !== false, workspace_iframe: !android && raw.workspace_iframe !== false, groups: uniqueStrings(raw.groups) };
       if (typeof raw.img === 'string' && /^(https?:\/\/|data:image\/webp;base64,)/i.test(raw.img)) app.img = raw.img;
       return [app];
     });
@@ -78,6 +82,7 @@
     const result = {
       ...raw,
       customApps: normalizeCustomApps(raw.customApps),
+      removedCustomAppIds: uniqueStrings(raw.removedCustomAppIds),
       workspaceIframeOverrides: Object.fromEntries(Object.entries(isObject(raw.workspaceIframeOverrides) ? raw.workspaceIframeOverrides : {}).filter(([id, value]) => id.trim() && typeof value === 'boolean')),
       favorites: strings(raw.favorites),
       workspaceRecentApps: uniqueStrings(raw.workspaceRecentApps),
@@ -151,14 +156,15 @@
     write();
   }
 
-  // Save the app and its initial favorite in one localStorage transaction.
+  // Save the app, initial favorite and most recent usage in one localStorage transaction.
   function addCustomApp(raw) {
     refresh();
     if (!available) throw new Error('Lokaler Speicher ist nicht verfügbar.');
     const app = normalizeCustomApps([raw])[0];
     if (!app || B.data.allRepos().some(repo => B.data.repoId(repo) === app.id)) throw new Error('Ungültige oder bereits vergebene App-ID.');
     const next = normalize({ ...values, customApps: [...values.customApps, app],
-      favorites: [...values.favorites, app.id], favoriteOrder: [...values.favoriteOrder, app.id] });
+      favorites: [...values.favorites, app.id], favoriteOrder: [...values.favoriteOrder, app.id],
+      workspaceRecentApps: [app.id, ...values.workspaceRecentApps.filter(id => id !== app.id)] });
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch (_) { throw new Error('Custom-App konnte nicht gespeichert werden. Speicherplatz oder Browser-Einstellungen prüfen.'); }
     values = next; return app;
   }
@@ -171,7 +177,7 @@
     if (current.custom === true) {
       // Preserve identity, visibility and group membership, including for a
       // custom app originally declared in repos.js.
-      app = normalizeCustomApps([{ ...current, id, label: changes.label, url: changes.url,
+      app = normalizeCustomApps([{ ...current, id, label: changes.label, url: changes.url, androidPackage: changes.androidPackage,
         img: changes.img, boiler_room_pwa: changes.boiler_room_pwa,
         workspace_iframe: changes.workspace_iframe, groups: B.data.groupIds(current) }])[0];
       if (!app) throw new Error('Ungültige App-Daten.');
@@ -188,5 +194,30 @@
     catch (_) { throw new Error('Änderungen konnten nicht gespeichert werden. Speicherplatz oder Browser-Einstellungen prüfen.'); }
     values = next; return app;
   }
-  B.storage = { init, get, set, addCustomApp, editApp, isAvailable: () => available };
+  // Remove only custom apps, together with all saved references, in one write.
+  // For a custom app published in repos.js, remember the local removal so the
+  // next catalog refresh cannot silently restore it. Curated repos are immutable.
+  function removeCustomApp(id) {
+    refresh();
+    if (!available) throw new Error('Lokaler Speicher ist nicht verfügbar.');
+    const app = B.data.allRepos().find(repo => B.data.repoId(repo) === id);
+    if (!app || app.custom !== true) throw new Error('Custom-App ist nicht mehr verfügbar.');
+    const configured = B.data.configuredRepos.some(repo => repo.custom === true && B.data.repoId(repo) === id);
+    const workspace = { ...values.workspace,
+      app: values.workspace.app === id ? null : values.workspace.app,
+      lastApps: Object.fromEntries(Object.entries(values.workspace.lastApps).filter(([, ref]) => ref !== id)) };
+    const next = normalize({ ...values,
+      customApps: values.customApps.filter(repo => repo.id !== id),
+      removedCustomAppIds: configured ? [...values.removedCustomAppIds, id] : values.removedCustomAppIds,
+      favorites: values.favorites.filter(ref => ref !== id),
+      favoriteOrder: values.favoriteOrder.filter(ref => ref !== id),
+      workspaceRecentApps: values.workspaceRecentApps.filter(ref => ref !== id),
+      workspaceIframeOverrides: Object.fromEntries(Object.entries(values.workspaceIframeOverrides).filter(([ref]) => ref !== id)),
+      workspace });
+    try { localStorage.setItem(KEY, JSON.stringify(next)); }
+    catch (_) { throw new Error('Custom-App konnte nicht entfernt werden. Speicherplatz oder Browser-Einstellungen prüfen.'); }
+    values = next;
+    return app;
+  }
+  B.storage = { init, get, set, addCustomApp, editApp, removeCustomApp, isAvailable: () => available };
 })(window.BoilerRoom);
