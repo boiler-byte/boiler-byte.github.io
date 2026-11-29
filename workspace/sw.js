@@ -6,7 +6,8 @@ const M = self.BoilerRoomOfflineModel;
 const scope = new URL(self.registration.scope);
 const url = path => new URL(path, scope).href;
 const prefix = M.prefix(scope);
-const shellCache = `${prefix}shell-v51`;
+const WORKER_VERSION = 'v52';
+const shellCache = `${prefix}shell-${WORKER_VERSION}`;
 const dataCache = `${prefix}data-v1`;
 const indexCache = `${prefix}offline-index-v1`;
 const packagePrefix = `${prefix}offline-app-v1:`;
@@ -64,11 +65,13 @@ async function listPackages() {
   }));
 }
 async function publicFile(file) {
-  const response = await fetch(file, { cache: 'reload', credentials: 'omit', redirect: 'error' });
+  let response;
+  try { response = await fetch(file, { cache: 'reload', credentials: 'omit', redirect: 'error' }); }
+  catch (error) { throw new Error(`Netzwerkfehler oder nicht erlaubte Weiterleitung: ${file} (${error.message || error})`); }
   const cacheControl = response.headers.get('Cache-Control') || '';
-  if (response.status !== 200 || response.type === 'opaque' || response.redirected || /(?:^|,)\s*(?:no-store|private)(?:\s|=|,|$)/i.test(cacheControl)) {
-    throw new Error(`Datei nicht offline speicherbar: ${new URL(file).pathname} (HTTP ${response.status})`);
-  }
+  if (response.status !== 200) throw new Error(`HTTP ${response.status}: ${file}`);
+  if (response.type === 'opaque' || response.redirected) throw new Error(`Nicht lesbare oder weitergeleitete Antwort: ${file}`);
+  if (/(?:^|,)\s*(?:no-store|private)(?:\s|=|,|$)/i.test(cacheControl)) throw new Error(`Cache-Control verbietet Offline-Speicherung (${cacheControl}): ${file}`);
   return response;
 }
 async function discover(repo) {
@@ -131,9 +134,12 @@ async function installPackage(repo, progress) {
   // An explicit install/update validates the live manifest again so that the
   // manifest and downloaded files belong to the same transaction.
   const loc = M.locate(repo, scope);
-  if (loc.kind !== 'candidate') throw new Error(loc.reason || 'Kein Offline-Paket verfügbar.');
+  const log = `[Boiler Room ${WORKER_VERSION}] [${repo?.label || 'App'}]`;
+  console.info(`${log} Offline-Installation gestartet`, repo?.url);
+  progress({ phase: 'manifest', done: 0, total: 0 });
+  if (loc.kind !== 'candidate') { console.warn(`${log} ZIP nicht angefordert: ${loc.reason || 'Kein Offline-Paket verfügbar.'}`); throw new Error(loc.reason || 'Kein Offline-Paket verfügbar.'); }
   const found = await liveVersionCheck(repo, M.versionCheckKey(loc, scope));
-  if (found.description.kind !== 'package') throw new Error(found.description.reason || 'Kein Offline-Paket verfügbar.');
+  if (found.description.kind !== 'package') { console.warn(`${log} ZIP nicht angefordert: ${found.description.reason || 'Kein Offline-Paket verfügbar.'}`); throw new Error(found.description.reason || 'Kein Offline-Paket verfügbar.'); }
   const pkg = found.description.pkg;
   const records = await readIndex();
   const previous = records[pkg.id];
@@ -143,15 +149,29 @@ async function installPackage(repo, progress) {
   const stage = `${packagePrefix}${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const cache = await caches.open(stage);
   let done = 0;
-  progress({ done, total: pkg.files.length });
+  const zipURL = new URL('offline.zip', pkg.directory).href;
+  const report = (phase, extra = {}) => progress({ phase, done, total: pkg.files.length, zipURL, ...extra });
   try {
     // Prefer one static archive for all declared assets. Validate it completely
     // before writing anything; an unavailable or unusable ZIP falls back to v50.
     let bundled = null;
+    let fallbackReason = null;
+    report('zip-download');
+    console.info(`${log} ZIP-URL wird angefordert: ${zipURL}`);
     try {
-      const archive = await publicFile(new URL('offline.zip', pkg.directory).href);
-      bundled = await OfflineZip.responses(pkg, archive);
-    } catch (_) { /* Missing, stale, malformed or unsupported archive. */ }
+      const archive = await publicFile(zipURL);
+      bundled = await OfflineZip.responses(pkg, archive, () => {
+        console.info(`${log} ZIP-Download erfolgreich: ${zipURL}`);
+        report('zip-validate');
+      });
+      console.info(`${log} ZIP validiert: ${bundled.size} Archivdateien`);
+    } catch (error) {
+      fallbackReason = error.message || String(error);
+      console.warn(`${log} ZIP-Fallback auf Einzeldateien: ${fallbackReason}`, zipURL);
+    }
+    const downloadMethod = bundled ? 'zip' : 'individual';
+    const details = { downloadMethod, fallbackReason };
+    report(bundled ? 'zip-save' : 'individual-download', details);
     for (const file of pkg.files) {
       // Manifest and assets must come from the same discovery/install transaction.
       const response = file === pkg.manifest ? found.response : bundled ? bundled.get(file) : await publicFile(file);
@@ -160,9 +180,10 @@ async function installPackage(repo, progress) {
         throw new Error('Der Offline-Einstieg muss ein HTML-Dokument sein.');
       }
       await cache.put(file, response);
-      progress({ done: ++done, total: pkg.files.length });
+      ++done;
+      report(bundled ? 'zip-save' : 'individual-download', details);
     }
-    records[pkg.id] = { ...pkg, cache: stage, installedAt: new Date().toISOString() };
+    records[pkg.id] = { ...pkg, cache: stage, installedAt: new Date().toISOString(), downloadMethod, fallbackReason };
     // Publish only after every file has arrived; failed updates leave the old package intact.
     await writeIndex(records);
   } catch (error) {
@@ -213,6 +234,10 @@ self.addEventListener('message', event => {
   const sourceURL = new URL(source);
   if (sourceURL.origin !== scope.origin || ![scope.pathname, new URL(entry).pathname, new URL(manager).pathname].includes(sourceURL.pathname)) return;
   const progress = value => { try { port.postMessage({ progress: value }); } catch (_) {} };
+  if (msg.action === 'workerVersion') {
+    port.postMessage({ ok: true, result: { version: WORKER_VERSION } });
+    return;
+  }
   if (msg.action === 'list') {
     event.waitUntil(listPackages().then(result => port.postMessage({ ok: true, result }), error => port.postMessage({ ok: false, error: error.message || String(error) })));
     return;

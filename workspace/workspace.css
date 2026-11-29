@@ -257,3 +257,5 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .home-apps .favorite-exit-layer .favorite-exit { position: absolute; pointer-events: none; margin: 0; }
 .favorite-exit-layer * { pointer-events: none !important; }
 @media (prefers-reduced-motion: reduce) { .favorite-exit-layer { display: none; } }
+
+.toolbar-menu-footer .worker-version { font-size: 11px; padding: 4px 9px; margin: 0; overflow-wrap: anywhere; }

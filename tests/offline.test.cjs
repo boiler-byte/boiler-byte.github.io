@@ -98,7 +98,9 @@ const sibling={label:'Sibling',url:'https://example.test/OtherApp'};
   assert.equal(partial.pkg.mode,'partial'); assert.equal(partial.pkg.limitations[0],'API');
   await caches.open(prefix+'shell-v50'); await caches.open('other-app-cache');
   await life('install'); await life('activate');
-  assert((await caches.keys()).includes(prefix+'shell-v51')); assert(!(await caches.keys()).includes(prefix+'shell-v50')); assert((await caches.keys()).includes('other-app-cache'));
+  assert.equal((await message('workerVersion')).response.result.version,'v52');
+  assert.equal((await message('workerVersion',{},scope+'apps/demo/index.html')).response,undefined);
+  assert((await caches.keys()).includes(prefix+'shell-v52')); assert(!(await caches.keys()).includes(prefix+'shell-v50')); assert((await caches.keys()).includes('other-app-cache'));
   offline=true;
   assert((await eventFetch(scope+'../js/toast.js')).ok);
   assert((await eventFetch(scope+'../css/toast.css')).ok);
@@ -270,6 +272,10 @@ const sibling={label:'Sibling',url:'https://example.test/OtherApp'};
     const start=requests.length;
     const result=await message('install',{repo:base});
     assert(result.response.ok); assert.equal(result.progress.at(-1).done,4);
+    assert.equal(result.response.result.downloadMethod,'zip');
+    assert.equal(result.response.result.fallbackReason,null);
+    assert.deepEqual([...new Set(result.progress.map(p=>p.phase))],['manifest','zip-download','zip-validate','zip-save']);
+    assert.equal(result.progress.find(p=>p.phase==='zip-download').zipURL,zipURL);
     assert.deepEqual(requests.slice(start).map(r=>r.href),[loc.manifest,zipURL]);
     offline=true;
     assert.equal(await (await eventFetch(pkg.entry)).text(),files['index.html']);
@@ -280,10 +286,14 @@ const sibling={label:'Sibling',url:'https://example.test/OtherApp'};
     offline=false;
   }
   const corrupt=zipFixture(files,0); corrupt[30+'boiler-room.json'.length]^=1;
-  for (const invalid of [null,Buffer.from('<html>404</html>'),corrupt,zipFixture({...files,'boiler-room.json':JSON.stringify({...metadata(),version:2})}),zipFixture({'boiler-room.json':files['boiler-room.json'],'index.html':files['index.html']}),zipFixture({...files,'../escape.js':'x'})]) {
+  for (const [invalid,reason] of [[null,/HTTP 404/],[Buffer.from('<html>404</html>'),/Endverzeichnis/],[corrupt,/Prüfsumme/],[zipFixture({...files,'boiler-room.json':JSON.stringify({...metadata(),version:2})}),/Live-Manifest/],[zipFixture({'boiler-room.json':files['boiler-room.json'],'index.html':files['index.html']}),/Datei fehlt im ZIP: app.js/],[zipFixture({...files,'../escape.js':'x'}),/Unsicherer/]]) {
     archive=invalid;
     const start=requests.length;
-    assert((await message('install',{repo:base})).response.ok);
+    const result=await message('install',{repo:base});
+    assert(result.response.ok);
+    assert.equal(result.response.result.downloadMethod,'individual');
+    assert.match(result.response.result.fallbackReason,reason);
+    assert.match(result.progress.find(p=>p.phase==='individual-download').fallbackReason,reason);
     assert.deepEqual(requests.slice(start).map(r=>r.href),[loc.manifest,zipURL,...pkg.files.filter(f=>f!==loc.manifest)]);
   }
   // Mirrored directory URL maps to index.html in the archive.
@@ -292,6 +302,11 @@ const sibling={label:'Sibling',url:'https://example.test/OtherApp'};
   const zippedMirror=(await message('install',{repo:sibling})).response;
   assert(zippedMirror.ok);
   assert.deepEqual(requests.slice(start).map(r=>r.href),[remote.manifest,remote.directory+'offline.zip']);
+  const explicit={label:'Explicit',url:'https://example.test/REPO/index.html'};
+  const explicitStart=requests.length;
+  const explicitResult=await message('install',{repo:explicit});
+  assert(explicitResult.response.ok);
+  assert.deepEqual(requests.slice(explicitStart).map(r=>r.href),['https://example.test/REPO/boiler-room.json','https://example.test/REPO/offline.zip']);
   offline=true;
   assert.equal(await (await eventFetch(zippedMirror.result.launchEntry)).text(),files['index.html']);
   console.log('OK: ZIP stored/deflate, MIME types, missing/stale/corrupt/incomplete/unsafe ZIP fallback, no undeclared files, directory mirror.');

@@ -95,3 +95,6 @@ progress::-moz-progress-bar { background: var(--accent); }
   .offline-row-actions { justify-content: flex-start; margin-left: 48px; }
   .offline-search { max-width: 58%; }
 }
+
+.offline-worker-status { font-size: 13px; margin: 0 0 16px; overflow-wrap: anywhere; }
+.offline-worker-status p { margin: 0 0 8px; }

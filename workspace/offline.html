@@ -26,6 +26,10 @@
       <h1>Offline-Manager</h1>
       <p>Speichere einzelne freigegebene Apps oder alle freigegebenen Apps eines Workspaces auf diesem Gerät. Offline-Pakete bleiben auch ohne Internetverbindung im Workspace nutzbar.</p>
     </div>
+    <div class="offline-worker-status" role="status" aria-live="polite">
+      <p id="workerVersion">Aktiver Service Worker: Version wird abgefragt …</p>
+      <p id="workerUpdateNotice" class="offline-notice" hidden></p>
+    </div>
     <section class="offline-panel" aria-labelledby="selectionTitle">
       <div class="offline-panel-head">
         <div class="offline-select-wrap">

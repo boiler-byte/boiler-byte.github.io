@@ -711,7 +711,7 @@
         offlineRecords.delete(repo.label);
       } else {
         const result = await B.offline.request('install', { repo: { label: repo.label, url: repo.url } }, progress => {
-          current.progress = `${progress.done}/${progress.total} Dateien`; paintContext(current);
+          current.progress = B.offline.progressLabel(progress); paintContext(current);
         });
         offlineRecords.set(repo.label, { ...result, complete: true });
         current.description = { kind: 'package', pkg: result };

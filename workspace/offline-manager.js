@@ -78,6 +78,8 @@
     const status = node('div','offline-state'); status.dataset.state = checked ? state : 'unknown';
     status.append(node('span','',checked ? ((B.offline.statusLabel(state, description) || states[state]) + (['ready','saved'].includes(state) && record?.mode === 'partial' ? ' (teilweise)' : '')) : 'Status wird geprüft …'));
     if (record) {
+      if (record.downloadMethod) status.append(node('small','','Letzter Download: ' + (record.downloadMethod === 'zip' ? 'ZIP-Paket' : 'Einzeldateien')));
+      if (record.fallbackReason) status.append(node('small','','ZIP-Fallback: ' + record.fallbackReason));
       const date = new Date(record.installedAt).toLocaleDateString('de-DE');
       status.append(node('small','',`${record.files.length} Dateien · ${date}${record.version ? ' · v' + (record.versionName || record.version) : ''}`));
     } else if (description.kind === 'package') status.append(node('small','',`${description.pkg.files.length} Dateien${description.pkg.version ? ' · v' + (description.pkg.versionName || description.pkg.version) : ''}`));
@@ -204,8 +206,9 @@
       try {
         if (installing) {
           const result = await B.offline.request('install',{repo:{label:item.repo.label,url:item.repo.url}},p=>{
-            ui.operationText.textContent = `${i+1}/${items.length} · ${label} · ${p.done}/${p.total} Dateien`;
-            ui.operationProgress.value = i + p.done / p.total;
+            ui.operationText.textContent = `${i+1}/${items.length} · ${label} · ${B.offline.progressLabel(p)}`;
+            if (p.fallbackReason) ui.operationText.textContent += ` · ZIP-Fallback: ${p.fallbackReason}`;
+            ui.operationProgress.value = i + (p.total > 0 ? p.done / p.total : 0);
           }); installed.set(label,result);
           descriptions.set(label, {kind:'package', pkg:result, checkedAt:descriptions.get(label)?.checkedAt});
         } else { await B.offline.request('remove',{id:label}); installed.delete(label); }
