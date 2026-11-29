@@ -1,16 +1,44 @@
-# Boiler Room – App-Plattform v56
+# Boiler Room – App-Plattform v59
 
 Vanilla JavaScript mit **klassischen `<script src="...">`-Dateien**. Keine ES-Module, keine Abhaengigkeiten, kein Build-Prozess.
 
 ## Installation
 
-Inhalt des ZIPs über den bisherigen v55-Projektstand kopieren. Die produktive `repos.js` (Plural) im Stammverzeichnis **erhalten** (die Workspace-Zuordnungen koennen wie unten beschrieben umbenannt werden). Sie wird von `index.html` weiterhin vor allen Modulen geladen:
+Inhalt des ZIPs über den bisherigen v58-Projektstand kopieren. Die produktive `repos.js` (Plural) im Stammverzeichnis **erhalten** (die Workspace-Zuordnungen koennen wie unten beschrieben umbenannt werden). Sie wird von `index.html` weiterhin vor allen Modulen geladen:
 
 ```html
 <script src="repos.js"></script>
 ```
 
 Ihre `originrepos` und `originrepogroups` haben weiterhin Vorrang vor den Fallback-Daten in `js/data.js`. Die Datei `repos.js` sowie eigene `img/`, `fonts/`, `icons/` und `manifest.json` sind nicht Teil dieses ZIPs und duerfen auf dem Host nicht geloescht werden.
+
+## Neu in v59: Bibliothek – Filter-Chip-Fokus
+
+- Fokus per Maus, Touch oder Tastatur verändert weder Akzentfarbe noch Rahmenfarbe oder Glow der Filter-Chips. Nur aktive Typfilter bleiben farbig; „Alle“ bleibt neutral markiert.
+- Tastaturfokus erhält einen separaten neutralgrauen Außenrahmen (`:focus-visible`), ohne den Filterstatus zu überdecken. Hover, Suchfeld und Dropdowns bleiben unverändert.
+- Shell-Cache `shell-v59`, Worker-Version `v59`. Vorhandene Einstellungen und Offline-Pakete bleiben erhalten.
+- Regression: `python tests/library-v59.test.py`, `python tests/library-v57.test.py` und `node --test tests/*.test.cjs`.
+
+## Versionshistorie (v58 und älter)
+
+## Neu in v58: Bibliothek – Dense Grid Packing
+
+- Die Kartenansicht verwendet `grid-auto-flow: row dense` ausschließlich im Bibliotheksraster. Nachfolgende kleinere Kacheln können freie Rasterzellen vor breiten oder hohen Highlights auffüllen.
+- Kachelgrößen und responsive Spaltenzahl bleiben unverändert. Sortierung, Suchrelevanz und DOM-/Tastaturreihenfolge bleiben erhalten; die visuelle Reihenfolge kann zur Lückenfüllung abweichen. Nicht belegbare Restflächen können verbleiben.
+- Filterwechsel und Größenänderungen werden automatisch durch CSS Grid berücksichtigt. Listen-, Icon- und Entdecken-Ansicht bleiben unverändert.
+- Shell-Cache `shell-v58`, Worker-Version `v58`. Vorhandene Einstellungen und Offline-Pakete bleiben erhalten.
+- Regression: `python tests/library-v58.test.py` und `node --test tests/*.test.cjs`.
+
+## Versionshistorie (v57 und älter)
+
+## Neu in v57: Bibliothek – Filter-Chips
+
+- Ein erneuter Klick auf einen aktiven Typfilter (Games, Tools, Misc) wechselt zurück zu „Alle“. Ein Klick auf einen anderen Typfilter wechselt direkt zu diesem; „Alle“ bleibt bei erneutem Klick aktiv.
+- Die Markierung und `aria-pressed` werden sofort synchronisiert, die Bibliothek wird wie bisher neu gefiltert. Suche, Sortierung und Ansicht bleiben unverändert.
+- Shell-Cache `shell-v57`, Worker-Version `v57`. Vorhandene Einstellungen und Offline-Pakete bleiben erhalten.
+- Regression: `python tests/library-v57.test.py` (Chromium, 390/1280 px) und `node --test tests/*.test.cjs`.
+
+## Versionshistorie (v56 und älter)
 
 ## Neu in v56: Entdecken – Highlights und Favoriten
 

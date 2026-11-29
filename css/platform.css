@@ -244,9 +244,13 @@
   border-color: var(--control-border);
 }
 #libraryPage #searchWrap.has-value .search-clear { color: var(--control-accent); }
-/* Fokus (Maus, Touch, Tastatur) und geoeffnetes Dropdown: Neon. */
-#libraryPage .chip:focus,
-#libraryPage .chip.active:focus,
+/* Filterstatus und Tastaturfokus getrennt: nur aktive Typfilter tragen Akzentfarbe. */
+#libraryPage .chip:focus { outline: none; }
+#libraryPage .chip:focus-visible {
+  outline: 2px solid var(--text-muted);
+  outline-offset: 2px;
+}
+/* Fokus und geoeffnetes Dropdown: Neon (ausser Filter-Chips). */
 #libraryPage .library-dropdown-button:focus,
 #libraryPage .library-dropdown-button[aria-expanded="true"],
 #libraryPage #searchWrap:focus-within #searchInput {

@@ -63,7 +63,7 @@
     filterChips.addEventListener('click', e => {
       const chip = e.target.closest('.chip');
       if (!chip || !filterChips.contains(chip)) return;
-      s.activeFilter = chip.dataset.type;
+      s.activeFilter = s.activeFilter === chip.dataset.type ? 'all' : chip.dataset.type;
       syncActiveFilterChip();
       repoGrid.style.opacity = '0.3';
       setTimeout(() => {

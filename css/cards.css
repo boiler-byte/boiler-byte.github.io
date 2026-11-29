@@ -7,6 +7,12 @@
   transition: opacity 0.3s ease;
 }
 
+/* Bibliothek: freie Rasterzellen mit nachfolgenden Kacheln auffuellen.
+   DOM-/Sortierreihenfolge bleibt erhalten; nur die visuelle Platzierung aendert sich. */
+#repoGrid:not(.view-list):not(.view-icons) {
+  grid-auto-flow: row dense;
+}
+
 /* ====== FEATURED-GRÖSSEN ====== */
 /* Standard-Featured: 2x2 auf Desktop */
 .card.featured { grid-column: span 1; grid-row: span 1; }
