@@ -71,6 +71,7 @@
 
   function close(skipHistory = false) {
     if (!selected) return;
+    const id = B.data.repoId(selected);
     selected = null;
     if (overlay) {
       overlay.hidden = true;
@@ -80,6 +81,14 @@
     const focusTarget = origin;
     origin = null;
     if (focusTarget?.isConnected) focusTarget.focus({ preventScroll: true });
+    else if (focusTarget && B.state.section === 'discover') {
+      // Wurde der Favorit im Modal entfernt, existiert sein Thumbnail ggf.
+      // nicht mehr. Zum selben Eintrag in einem anderen Regal zurueckkehren.
+      const root = B.dom.discoverPage;
+      const fallback = Array.from(root.querySelectorAll('.discover-thumb, .highlight-card'))
+        .find(item => item.dataset.label === id) || root.querySelector('.highlight-rail');
+      fallback?.focus({ preventScroll: true });
+    }
     // Nur eigene Preview-Eintraege entfernen; der vorhandene Navigation-Anker
     // der Bibliothek bleibt erhalten und wird nicht beeinflusst.
     if (!skipHistory) {
@@ -136,7 +145,7 @@
     show(repo, trigger);
     try {
       const state = history.state && typeof history.state === 'object' ? history.state : {};
-      history.pushState({ ...state, [HISTORY_KEY]: repo.label }, '');
+      history.pushState({ ...state, [HISTORY_KEY]: B.data.repoId(repo) }, '');
     } catch (error) {
       console.warn('[Boiler] App-Vorschau ohne History:', error);
     }
@@ -147,7 +156,7 @@
   window.addEventListener('popstate', event => {
     const label = event.state?.[HISTORY_KEY];
     if (label && B.state.section === 'discover') {
-      const repo = B.data.repos.find(item => item.label === label);
+      const repo = B.data.repos.find(item => B.data.repoId(item) === label);
       if (repo && (!selected || selected.label !== label)) show(repo);
       if (!repo) close(true);
     } else {

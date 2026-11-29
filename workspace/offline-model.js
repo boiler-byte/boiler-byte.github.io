@@ -24,11 +24,12 @@
     return u;
   }
   function locate(repo, scope) {
+    if (repo && repo.boiler_room_pwa !== true) return { kind: 'unsupported', reason: 'Boiler Room PWA ist nicht freigegeben.' };
     if (!repo || typeof repo.url !== 'string' || !repo.url.trim()) return { kind: 'info' };
     try {
       const entry = webURL(repo.url.trim(), new URL('../', scope));
       entry.hash = '';
-      if (entry.origin !== new URL(scope).origin) return { kind: 'unsupported', reason: 'Andere Origin: zentraler Offline-Start ist nicht möglich.' };
+      const external = entry.origin !== new URL(scope).origin;
       const last = entry.pathname.split('/').pop();
       const directory = new URL(entry.href);
       directory.search = '';
@@ -36,14 +37,15 @@
       else if (last) directory.pathname = directory.pathname.slice(0, -last.length);
       // Do not allow a package to take ownership of the platform shell or host root.
       const platform = new URL('../', scope);
-      if (directory.pathname === '/' || directory.href === platform.href || directory.href === new URL(scope).href || directory.href === new URL('offline-apps/', scope).href || directory.pathname.startsWith(new URL('offline-apps/', scope).pathname)) throw new Error('Ein eigenes App-Verzeichnis ist erforderlich.');
+      if (!external && (directory.pathname === '/' || directory.href === platform.href || directory.href === new URL(scope).href || directory.pathname.startsWith(new URL('offline-apps/', scope).pathname))) throw new Error('Ein eigenes App-Verzeichnis ist erforderlich.');
       const manifest = new URL('boiler-room.json', directory).href;
-      return { kind: 'candidate', id: repo.label, entry: entry.href, directory: directory.href, manifest };
+      const id = typeof repo.id === 'string' && repo.id.trim() ? repo.id.trim() : repo.label;
+      return { kind: 'candidate', id, entry: entry.href, directory: directory.href, manifest, external };
     } catch (error) { return { kind: 'unsupported', reason: error.message }; }
   }
   function validate(raw, scope) {
     if (!raw || typeof raw.id !== 'string' || !raw.id.trim() || raw.id.length > 300 || typeof raw.entry !== 'string') throw new Error('Ungültige App-ID oder URL.');
-    const loc = locate({ label: raw.id, url: raw.entry }, scope);
+    const loc = locate({ label: raw.id, url: raw.entry, boiler_room_pwa: true }, scope);
     if (loc.kind !== 'candidate') throw new Error(loc.reason || 'Ungültiger Einstieg.');
     const manifest = raw.metadata;
     if (!manifest || manifest.schema_version !== 2 || !Number.isSafeInteger(manifest.version) || manifest.version < 0 ||
@@ -67,13 +69,20 @@
     const versionName = typeof manifest.version_name === 'string' ? manifest.version_name : '';
     const limitations = manifest.offline.limitations.slice();
     const mode = manifest.offline.mode;
-    const direct = directory.href.startsWith(new URL('apps/', scope).href);
+    const direct = !loc.external && directory.href.startsWith(new URL('apps/', scope).href);
     // Apps outside the SW scope get a stable, same-origin local URL with relative paths intact.
-    const mirror = direct ? null : new URL('offline-apps/' + encodeURIComponent(directory.pathname).replace(/_/g, '%5F').replace(/%/g, '_') + '/', scope).href;
+    const mirrorKey = (loc.external ? 'external-' : '') + encodeURIComponent(loc.external ? directory.href : directory.pathname).replace(/_/g, '%5F').replace(/%/g, '_');
+    const mirror = direct ? null : new URL('offline-apps/' + mirrorKey + '/', scope).href;
     const localURL = file => mirror ? new URL(file.slice(directory.href.length), mirror).href : file;
-    const launchEntry = localURL(canonical.href);
+    let launchEntry = localURL(canonical.href);
+    if (loc.external) {
+      const starter = new URL('external-offline.html', scope);
+      starter.searchParams.set('id', raw.id);
+      starter.searchParams.set('entry', loc.entry);
+      launchEntry = starter.href;
+    }
     return { id: raw.id, entry: loc.entry, canonicalEntry: canonical.href, directory: directory.href, manifest: loc.manifest,
-      files, version, versionName, mode, limitations, metadata: manifest, mirror, launchEntry,
+      files, version, versionName, mode, limitations, metadata: manifest, mirror, launchEntry, external: loc.external,
       signature: JSON.stringify([loc.entry, version, versionName, mode, limitations, files]) };
   }
   function describe(repo, scope, metadata) {
@@ -86,6 +95,18 @@
     if (!installed || !['candidate','package','unknown'].includes(loc.kind)) return false;
     const target = loc.pkg || loc;
     return target.entry === installed.entry || (target.directory === installed.directory && target.entry + '/' === installed.entry);
+  }
+  function recordMap(records, repos, scope) {
+    const map = new Map(records.map(record => [record.id, record]));
+    const keys = new Set(repos.map(repo => typeof repo.id === 'string' && repo.id.trim() ? repo.id.trim() : repo.label));
+    for (const repo of repos) {
+      const loc = locate(repo, scope);
+      const previous = map.get(repo.label);
+      if (loc.kind === 'candidate' && loc.id !== repo.label && !keys.has(repo.label) && !map.has(loc.id) && matches(loc, previous)) {
+        map.delete(repo.label); map.set(loc.id, previous);
+      }
+    }
+    return map;
   }
   function status(description, installed) {
     if (description.kind === 'candidate' || description.kind === 'unknown') {
@@ -102,5 +123,5 @@
     if (state !== 'update') return null;
     return `Version ${description.pkg.versionName || description.pkg.version} verfügbar`;
   }
-  global.BoilerRoomOfflineModel = { prefix, indexKey, locate, validate, describe, matches, status, statusLabel, versionCheckCache, versionCheckKey, isVersionCheckFresh };
+  global.BoilerRoomOfflineModel = { prefix, indexKey, locate, validate, describe, matches, recordMap, status, statusLabel, versionCheckCache, versionCheckKey, isVersionCheckFresh };
 })(typeof self !== 'undefined' ? self : globalThis);

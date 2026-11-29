@@ -155,7 +155,7 @@
   }
   function describe(repo) { return model.locate(repo, scope); }
   function discover(repo, { force = false, cacheOnly = false } = {}) {
-    return request('discover', { repo: {label:repo.label, url:repo.url}, force, cacheOnly });
+    return request('discover', { repo: {id:repo.id, label:repo.label, url:repo.url, boiler_room_pwa:repo.boiler_room_pwa}, force, cacheOnly });
   }
   async function cachedDescription(repo) {
     const loc = describe(repo);
@@ -171,6 +171,6 @@
     entry.hash = new URL(repo.url.trim(), new URL('../', scope)).hash;
     return entry.href;
   }
-  B.offline = { supported, scope, register, request, progressLabel, snapshot, describe, discover, cachedDescription, localEntry, status: model.status, statusLabel: model.statusLabel, isVersionCheckFresh: model.isVersionCheckFresh };
+  B.offline = { supported, scope, register, request, progressLabel, snapshot, recordMap: (records, repos) => model.recordMap(records, repos, scope), describe, discover, cachedDescription, localEntry, status: model.status, statusLabel: model.statusLabel, isVersionCheckFresh: model.isVersionCheckFresh };
   watchWorkerStatus();
 })(window);

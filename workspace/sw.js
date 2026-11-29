@@ -6,7 +6,7 @@ const M = self.BoilerRoomOfflineModel;
 const scope = new URL(self.registration.scope);
 const url = path => new URL(path, scope).href;
 const prefix = M.prefix(scope);
-const WORKER_VERSION = 'v52';
+const WORKER_VERSION = 'v56';
 const shellCache = `${prefix}shell-${WORKER_VERSION}`;
 const dataCache = `${prefix}data-v1`;
 const indexCache = `${prefix}offline-index-v1`;
@@ -15,7 +15,8 @@ const catalog = url('../repos.js');
 const font = url('../fonts/SpaceGrotesk-VariableFont_wght.ttf');
 const entry = url('index.html');
 const manager = url('offline.html');
-const shell = [entry, manager, url('workspace.css'), url('workspace.js'), url('pwa.js'),
+const externalStarter = url('external-offline.html');
+const shell = [entry, manager, externalStarter, url('external-offline.js'), url('external-offline.css'), url('workspace.css'), url('workspace.js'), url('custom-app.js'), url('pwa.js'),
   url('offline-model.js'), url('offline-zip.js'), url('offline-client.js'), url('offline-manager.js'), url('offline.css'),
   url('../js/data.js'), url('../js/storage.js'), url('../js/favorites.js'), url('../js/search-relevance.js'), url('../js/toast.js'), url('../css/toast.css'),
   url('manifest.webmanifest'), url('icons/icon-192.png'), url('icons/icon-512.png'),
@@ -67,7 +68,7 @@ async function listPackages() {
 async function publicFile(file) {
   let response;
   try { response = await fetch(file, { cache: 'reload', credentials: 'omit', redirect: 'error' }); }
-  catch (error) { throw new Error(`Netzwerkfehler oder nicht erlaubte Weiterleitung: ${file} (${error.message || error})`); }
+  catch (error) { throw new Error(`Netzwerkfehler, CORS oder nicht erlaubte Weiterleitung: ${file} (${error.message || error})`); }
   const cacheControl = response.headers.get('Cache-Control') || '';
   if (response.status !== 200) throw new Error(`HTTP ${response.status}: ${file}`);
   if (response.type === 'opaque' || response.redirected) throw new Error(`Nicht lesbare oder weitergeleitete Antwort: ${file}`);
@@ -80,7 +81,7 @@ async function discover(repo) {
   let response;
   try {
     response = await fetch(loc.manifest, { cache: 'no-store', credentials: 'omit', redirect: 'error' });
-  } catch (_) { return { description: { ...loc, kind: 'unknown', reason: 'boiler-room.json momentan nicht erreichbar.' } }; }
+  } catch (error) { return { description: { ...loc, kind: 'unknown', reason: `boiler-room.json momentan nicht erreichbar${loc.external ? ' (CORS, Netzwerk oder Weiterleitung)' : ''}: ${error.message || error}` } }; }
   if (response.status === 404 || response.status === 410) return { description: { kind: 'unsupported', reason: 'Keine boiler-room.json gefunden.' } };
   if (!response.ok || response.type === 'opaque' || response.redirected) return { description: { ...loc, kind: 'unknown', reason: `Manifest nicht erreichbar (HTTP ${response.status}).` } };
   if (/(?:^|,)\s*(?:no-store|private)(?:\s|=|,|$)/i.test(response.headers.get('Cache-Control') || '')) {
@@ -142,13 +143,14 @@ async function installPackage(repo, progress) {
   if (found.description.kind !== 'package') { console.warn(`${log} ZIP nicht angefordert: ${found.description.reason || 'Kein Offline-Paket verfügbar.'}`); throw new Error(found.description.reason || 'Kein Offline-Paket verfügbar.'); }
   const pkg = found.description.pkg;
   const records = await readIndex();
-  const previous = records[pkg.id];
-  if (Object.values(records).some(record => record.id !== pkg.id && record.directory === pkg.directory)) {
+  const legacy = pkg.id !== repo.label && M.matches(loc, records[repo.label]) ? records[repo.label] : null;
+  const previous = records[pkg.id] || legacy;
+  if (Object.values(records).some(record => record.id !== pkg.id && record !== previous && record.directory === pkg.directory)) {
     throw new Error('Dieses App-Verzeichnis ist bereits einem anderen Offline-Paket zugeordnet.');
   }
   const stage = `${packagePrefix}${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const cache = await caches.open(stage);
-  let done = 0;
+  let done = 0, externalBytes = 0;
   const zipURL = new URL('offline.zip', pkg.directory).href;
   const report = (phase, extra = {}) => progress({ phase, done, total: pkg.files.length, zipURL, ...extra });
   try {
@@ -179,10 +181,19 @@ async function installPackage(repo, progress) {
       if (file === pkg.canonicalEntry && !/\b(?:text\/html|application\/xhtml\+xml)\b/i.test(response.headers.get('Content-Type') || '')) {
         throw new Error('Der Offline-Einstieg muss ein HTML-Dokument sein.');
       }
+      if (pkg.external) {
+        // External starter embeds the complete package in an isolated document.
+        // Do not publish a package that exceeds its runtime limit (including individual downloads).
+        const remaining = 64 * 1024 * 1024 - externalBytes;
+        if (Number(response.headers.get('Content-Length')) > remaining) throw new Error('Externes Offline-Paket überschreitet 64 MiB.');
+        externalBytes += (await response.clone().blob()).size;
+        if (externalBytes > 64 * 1024 * 1024) throw new Error('Externes Offline-Paket überschreitet 64 MiB.');
+      }
       await cache.put(file, response);
       ++done;
       report(bundled ? 'zip-save' : 'individual-download', details);
     }
+    if (previous && previous.id !== pkg.id) delete records[previous.id];
     records[pkg.id] = { ...pkg, cache: stage, installedAt: new Date().toISOString(), downloadMethod, fallbackReason };
     // Publish only after every file has arrived; failed updates leave the old package intact.
     await writeIndex(records);
@@ -261,6 +272,8 @@ async function fromShell(href, request) {
 async function fromApp(request, mirrored = false) {
   const records = Object.values(await readIndex());
   const record = mirrored ? records.find(r => r.mirror && request.url.startsWith(r.mirror)) : records.find(r => !r.mirror && r.files.includes(request.url));
+  // External raw HTML/JS is never served under the Workspace origin.
+  if (record && new URL(record.directory).origin !== scope.origin) return new Response('Externe Offline-App bitte über den isolierten Starter öffnen.', {status:403});
   const source = mirrored && record ? new URL(request.url.slice(record.mirror.length), record.directory).href : request.url;
   if (record && record.files.includes(source) && (await caches.keys()).includes(record.cache)) {
     const cached = await (await caches.open(record.cache)).match(source, { ignoreVary: true });
@@ -271,7 +284,8 @@ async function fromApp(request, mirrored = false) {
   }
   if (mirrored) {
     if (!record || !record.files.includes(source)) return new Response('Nicht im Offline-Paket enthalten.', {status:404});
-    return fetch(source, {credentials:'omit', redirect:'error'}).then(r => new Response(r.body,{status:r.status,headers:r.headers}));
+    try { const response = await publicFile(source); return new Response(response.body,{status:response.status,headers:response.headers}); }
+    catch (_) { return new Response('Offline-Datei nicht verfügbar.', {status:503}); }
   }
   return fetch(request);
 }
@@ -289,6 +303,7 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (request.mode === 'navigate') {
+    if (target.pathname === new URL(externalStarter).pathname) { event.respondWith(fromShell(externalStarter, request)); return; }
     if (request.destination === 'iframe' || request.destination === 'frame') return;
     if (target.pathname === scope.pathname || target.pathname === new URL(entry).pathname) event.respondWith(fromShell(entry, request));
     else if (target.pathname === new URL(manager).pathname) event.respondWith(fromShell(manager, request));

@@ -1,4 +1,4 @@
-/* Filter-Chips fuer die Bibliothek; Favoriten werden nur im Launcher gesammelt. */
+/* Filter-Chips fuer die Bibliothek; Favoriten werden im Workspace gesammelt. */
 (function (B) {
   'use strict';
 
@@ -48,14 +48,8 @@
     });
   }
 
-  // Das API bleibt kompatibel; statt eines Zaehlers leuchtet der Tab ohne Favoriten.
-  function updateFavCount() {
-    const tab = document.querySelector('.platform-tab[data-section="launcher"]');
-    if (!tab) return;
-    const empty = B.favorites.count() === 0;
-    tab.classList.toggle('needs-favorites', empty);
-    tab.title = empty ? 'Noch keine Apps im Launcher – hier kannst du welche hinzufügen' : '';
-  }
+  // Favoriten werden im Workspace gesammelt; API fuer bestehende Aufrufer.
+  function updateFavCount() {}
 
   function syncActiveFilterChip() {
     filterChips.querySelectorAll('.chip').forEach(chip => {

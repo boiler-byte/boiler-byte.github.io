@@ -8,8 +8,7 @@
     activeSearch: '',
     activeView: 'cards',
     section: 'discover',
-    librarySort: 'original',
-    launcherView: 'apps'
+    librarySort: 'original'
   };
   B.dom = {
     filterChips: document.getElementById('filterChips'),
@@ -20,9 +19,7 @@
     viewSelect: document.getElementById('viewSelect'),
     discoverPage: document.getElementById('discoverPage'),
     libraryPage: document.getElementById('libraryPage'),
-    launcherPage: document.getElementById('launcherPage'),
-    aboutPage: document.getElementById('aboutPage'),
-    launcherGrid: document.getElementById('launcherGrid')
+    aboutPage: document.getElementById('aboutPage')
   };
   B.historyKeys = {
     group: '__boilerRoomRepoGroup',

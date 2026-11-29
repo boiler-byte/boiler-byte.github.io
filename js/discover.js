@@ -1,10 +1,11 @@
-/* Entdecken: responsive Highlights und Regale aus Typen und Tags. */
+/* Entdecken: responsive Highlights, Favoriten und Regale aus Typen und Tags. */
 (function (B) {
   'use strict';
   const repos = B.data.repos;
   const types = B.data.types;
   const groups = B.groups.catalog;
   let cleanupScrollControls = [];
+  const favoriteShelfCleanups = [];
 
   function addAttributes(container, repo, maxTags) {
     if (repo.type) container.appendChild(B.icons.attribute('type', types[repo.type]?.label || repo.type));
@@ -23,7 +24,7 @@
     tile.href = repo.url || '#discoverPage';
     tile.rel = 'noopener noreferrer';
     tile.className = 'discover-thumb';
-    tile.dataset.label = repo.label;
+    tile.dataset.label = B.data.repoId(repo);
     tile.setAttribute('aria-label', repo.label + ' – App-Vorschau anzeigen');
     tile.addEventListener('click', event => {
       event.preventDefault();
@@ -94,7 +95,7 @@
 
   // Unsichtbare Pfeile muessen auch aus dem Flex-Layout verschwinden.
   // Dieselbe Grenzlogik gilt fuer Highlight- und Thumbnail-Reihen.
-  function watchScrollControls(rail, controls, previous, next) {
+  function watchScrollControls(rail, controls, previous, next, cleanups = cleanupScrollControls) {
     let frame = 0;
 
     function update() {
@@ -118,20 +119,25 @@
     const observer = typeof ResizeObserver === 'function'
       ? new ResizeObserver(scheduleUpdate) : null;
     if (observer) observer.observe(rail);
+    // Bei einer dynamischen Favoriten-Reihe auch Inhaltsaenderungen messen.
+    const contentObserver = typeof MutationObserver === 'function'
+      ? new MutationObserver(scheduleUpdate) : null;
+    contentObserver?.observe(rail, { childList: true });
     // Nach dem Einhaengen in den sichtbaren DOM messen.
     scheduleUpdate();
 
-    cleanupScrollControls.push(() => {
+    cleanups.push(() => {
       rail.removeEventListener('scroll', scheduleUpdate);
       window.removeEventListener('resize', scheduleUpdate);
       if (observer) observer.disconnect();
+      contentObserver?.disconnect();
       if (frame) cancelAnimationFrame(frame);
     });
   }
 
   // Desktop: Drag-to-Scroll mit kurzem, natuerlichem Nachlauf (wie ein Swipe).
   // Touch/Trackpad bleiben nativ; Wheel-Events werden NICHT umgelenkt.
-  function enableMouseDrag(rail) {
+  function enableMouseDrag(rail, cleanups = cleanupScrollControls) {
     let gesture = null;
     let coastFrame = 0;
     let suppressClick = false;
@@ -250,7 +256,7 @@
     rail.addEventListener('dragstart', preventNativeDrag);
     rail.addEventListener('wheel', onWheel, { passive: true });
 
-    cleanupScrollControls.push(() => {
+    cleanups.push(() => {
       rail.removeEventListener('pointerdown', pointerDown);
       window.removeEventListener('pointermove', pointerMove);
       window.removeEventListener('pointerup', pointerEnd);
@@ -294,8 +300,10 @@
         const left = rail.scrollLeft + item.getBoundingClientRect().left - railRect.left - rail.clientLeft - inset;
         return Math.min(max, Math.max(0, left));
       });
-      // Auf dem letzten erreichbaren Snap-Punkt zur ersten Karte zurueck.
-      return candidates.find(x => x > rail.scrollLeft + 2) ?? 0;
+      // Am Ende direkt zum Anfang wechseln, ohne an allen Karten vorbeizufahren.
+      const next = candidates.find(x => x > rail.scrollLeft + 2);
+      return next === undefined ? { left: 0, behavior: 'instant' }
+        : { left: next, behavior: 'smooth' };
     }
 
     function schedule() {
@@ -305,12 +313,12 @@
         timer = 0;
         if (!canPlay()) return;
         const position = nextPosition();
-        if (Math.abs(rail.scrollLeft - position) < 2) {
+        if (Math.abs(rail.scrollLeft - position.left) < 2) {
           schedule();
           return;
         }
         markScrolling();
-        rail.scrollTo({ left: position, behavior: 'smooth' });
+        rail.scrollTo(position);
       }, INTERVAL);
     }
 
@@ -349,6 +357,9 @@
     }
     function onVisibility() { block('hidden', document.hidden); }
     function onMotionChange() { block('motion', reduceMotion.matches); }
+    function onPreviewChange() {
+      block('preview', document.documentElement.classList.contains('discover-preview-active'));
+    }
     function onResize() { schedule(); }
     function onWindowBlur() { block('window', true); }
     function onWindowFocus() { block('window', false); }
@@ -380,6 +391,10 @@
       blocked.add('offscreen');
       intersectionObserver.observe(area);
     }
+    const previewObserver = typeof MutationObserver === 'function'
+      ? new MutationObserver(onPreviewChange) : null;
+    previewObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    onPreviewChange();
     onMotionChange();
     onVisibility();
     schedule();
@@ -402,10 +417,11 @@
       reduceMotion.removeEventListener('change', onMotionChange);
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
+      previewObserver?.disconnect();
     });
   }
 
-  function section(title, entries, key, kind) {
+  function section(title, entries, key, kind, cleanups = cleanupScrollControls) {
     if (!entries.length) return null;
     const area = document.createElement('section');
     area.className = 'discover-shelf';
@@ -427,8 +443,8 @@
     heading.appendChild(controls);
     entries.forEach(repo => rail.appendChild(thumbnail(repo)));
     area.append(heading, rail);
-    watchScrollControls(rail, controls, previous, next);
-    enableMouseDrag(rail);
+    watchScrollControls(rail, controls, previous, next, cleanups);
+    enableMouseDrag(rail, cleanups);
     return area;
   }
 
@@ -487,7 +503,55 @@
     return area;
   }
 
+  function clearFavoriteShelf() {
+    favoriteShelfCleanups.splice(0).forEach(cleanup => cleanup());
+  }
+
+  function refreshFavorites() {
+    if (B.state.section !== 'discover') return;
+    const root = B.dom.discoverPage;
+    // Discover bleibt kuratiert: private Custom-Apps verbleiben im Workspace.
+    const byId = new Map(repos.filter(repo => B.favorites.isFavorite(B.data.repoId(repo)))
+      .map(repo => [B.data.repoId(repo), repo]));
+    // Gemeinsame Sortierung mit dem Workspace; fehlende Reihenfolge-Eintraege
+    // defensiv ergaenzen, ohne den gemeinsamen Speicher zu veraendern.
+    const entries = [...new Set([...B.favorites.getOrder(), ...byId.keys()])]
+      .filter(id => byId.has(id)).map(id => byId.get(id));
+    const shelf = root.querySelector('[data-shelf="favorites"]');
+    if (!entries.length) {
+      if (shelf) {
+        const hadFocus = shelf.contains(document.activeElement);
+        clearFavoriteShelf();
+        shelf.remove();
+        if (hadFocus) root.querySelector('.highlight-rail')?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (!shelf) {
+      const area = section('Favoriten', entries, 'favorites', 'favorite', favoriteShelfCleanups);
+      const top = root.querySelector('.highlights-area');
+      if (top) top.after(area);
+      else root.prepend(area);
+      return;
+    }
+
+    // Nur die Favoriten-Reihe aktualisieren. Highlights, andere Shelves,
+    // Scrollposition und offene Vorschauen bleiben erhalten.
+    const rail = shelf.querySelector('.discover-rail');
+    const focused = shelf.contains(document.activeElement) ? document.activeElement : null;
+    const tiles = new Map(Array.from(rail.children, tile => [tile.dataset.label, tile]));
+    tiles.forEach((tile, id) => { if (!byId.has(id)) tile.remove(); });
+    entries.forEach((repo, index) => {
+      const tile = tiles.get(B.data.repoId(repo)) || thumbnail(repo);
+      if (rail.children[index] !== tile) rail.insertBefore(tile, rail.children[index] || null);
+    });
+    if (focused && document.activeElement !== focused) {
+      (focused.isConnected ? focused : rail).focus({ preventScroll: true });
+    }
+  }
+
   function render() {
+    clearFavoriteShelf();
     cleanupScrollControls.forEach(cleanup => cleanup());
     cleanupScrollControls = [];
     const root = B.dom.discoverPage;
@@ -501,6 +565,7 @@
     }
     const top = highlights();
     if (top) root.appendChild(top);
+    refreshFavorites();
     const shelves = [];
     Object.entries(types).forEach(([type, meta]) => {
       const entries = repos.filter(repo => repo.type === type);
@@ -527,5 +592,5 @@
       });
     }
   }
-  B.discover = { render };
+  B.discover = { render, refreshFavorites };
 })(window.BoilerRoom);

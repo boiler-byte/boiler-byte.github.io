@@ -1,23 +1,17 @@
-/* Bereiche: Entdecken, Bibliothek, Mein Launcher und Ueber. */
+/* Bereiche: Entdecken, Bibliothek und Ueber. */
 (function (B) {
   'use strict';
   const s = B.state;
-  const sections = new Set(['discover', 'library', 'launcher', 'about']);
+  const sections = new Set(['discover', 'library', 'about']);
 
   function switchTo(section) {
     if (!sections.has(section)) return;
     if (section !== 'library') B.views.closeMenus();
     if (section !== 'discover') B.discoverPreview.close();
-    if (section !== 'launcher') {
-      if (s.section === 'launcher') B.drag.cancelIconDrag();
-      B.launcher.closeAddMenu();
-      B.launcher.closeInfo();
-    }
     s.section = section;
     B.storage.set('lastSection', section);
     B.dom.discoverPage.hidden = section !== 'discover';
     B.dom.libraryPage.hidden = section !== 'library';
-    B.dom.launcherPage.hidden = section !== 'launcher';
     B.dom.aboutPage.hidden = section !== 'about';
     document.querySelectorAll('.platform-tab').forEach(tab => {
       const selected = tab.dataset.section === section;
@@ -27,7 +21,6 @@
     });
 
     if (section === 'discover') B.discover.render();
-    if (section === 'launcher') B.renderer.renderLauncher();
     if (section === 'library') {
       B.renderer.renderRepos();
       B.focus.refresh();
@@ -67,7 +60,8 @@
       if (tab) switchTo(tab.dataset.section);
     });
     B.filters.updateFavCount();
-    switchTo(B.storage.get('lastSection') || 'discover');
+    const previous = B.storage.get('lastSection');
+    switchTo(sections.has(previous) ? previous : 'discover');
   }
 
   B.platform = { init, switchTo };

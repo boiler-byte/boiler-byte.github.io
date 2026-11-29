@@ -26,7 +26,7 @@ const excluded = ['FlagMissing','FlagFalse','FlagString','FlagNumber','FlagNull'
 repos.push(...excluded);
 const groups=new Map([['other',{label:'Other',repos:[repos[3],...excluded]}]]);
 const stores={workspace:{selected:'favorites'},favorites:[...repos.slice(0,3),...excluded].map(r=>r.label),favoriteOrder:[]};
-const B=window.BoilerRoom={data:{repos,types:{tool:{label:'Tool'}},getGroups:()=>groups},storage:{init(){},get:key=>stores[key]},searchRelevance:{normalize:s=>s,score:(repo,query)=>repo.label.includes(query)?0:-1}};
+const B=window.BoilerRoom={data:{repos,repoId:r=>r?.id||r?.label,allRepos:()=>repos,workspaceRepos:()=>repos,types:{tool:{label:'Tool'}},getGroups:()=>groups},storage:{init(){},get:key=>stores[key]},searchRelevance:{normalize:s=>s,score:(repo,query)=>repo.label.includes(query)?0:-1}};
 let now=Date.now(), timers=0, tick;
 class Clock extends Date { static now(){return now;} }
 const context=vm.createContext({window,document,navigator,URL,URLSearchParams,Date:Clock,location:{href:scope+'offline.html',search:''},history:{replaceState(){}},Option:Element,setInterval:fn=>{timers++;tick=fn;}});
@@ -34,14 +34,14 @@ vm.runInContext(fs.readFileSync(path.join(root,'offline-model.js'),'utf8'),conte
 const M=vm.runInContext('globalThis.BoilerRoomOfflineModel',context);
 const metadata=v=>({schema_version:2,version:v,version_name:`${v}.0.0`,offline:{mode:'full',limitations:[]},files:['app.js']});
 const desc=(repo,v)=>({...M.describe(repo,scope,metadata(v)),checkedAt:now});
-const record=(repo,v)=>({...desc(repo,v).pkg,complete:true,installedAt:new Date().toISOString()});
+const record=(repo,v)=>({...desc({...repo,boiler_room_pwa:true},v).pkg,complete:true,installedAt:new Date().toISOString()});
 const installed=new Map([['Installed',record(repos[0],1)]]);
 for (const repo of excluded) installed.set(repo.label,record(repo,1));
 installed.set('OldRemoved',record({label:'OldRemoved',url:'workspace/apps/old/index.html'},1));
 const results=new Map([['Installed',desc(repos[0],1)],['Missing',desc(repos[1],1)],['NoPackage',{kind:'unsupported',reason:'Keine boiler-room.json gefunden.',checkedAt:now}],['OtherWorkspace',desc(repos[3],1)]]);
 for (const repo of excluded) results.set(repo.label,desc(repo,1));
 const discoveries=[], installations=[], removals=[];
-B.offline={describe:repo=>M.locate(repo,scope),status:M.status,statusLabel:M.statusLabel,isVersionCheckFresh:M.isVersionCheckFresh,
+B.offline={recordMap:(records)=>new Map(records.map(r=>[r.id,r])),describe:repo=>M.locate(repo,scope),status:M.status,statusLabel:M.statusLabel,isVersionCheckFresh:M.isVersionCheckFresh,
   async request(action,payload){if(action==='list')return [...installed.values()];if(action==='install'){const label=payload.repo.label;installations.push(label);const result=record(payload.repo,results.get(label).pkg.version*1);installed.set(label,result);return result;}if(action==='remove'){removals.push(payload.id);installed.delete(payload.id);return;}throw Error(action);},
   async discover(repo,options){discoveries.push({label:repo.label,...options});return results.get(repo.label);},
   async snapshot(){return [...installed.values()];},async cachedDescription(repo){return results.get(repo.label);}};

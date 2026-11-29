@@ -5,7 +5,8 @@
   const paths = Object.freeze({
     type: 'svg/type.svg',
     tag: 'svg/tag.svg',
-    group: 'svg/group.svg'
+    group: 'svg/group.svg',
+    favorite: 'svg/favorite.svg'
   });
   const descriptions = { type: 'Typ', tag: 'Tag', group: 'Gruppe' };
 

@@ -101,7 +101,7 @@
   // Auch aktuell leere Typen behalten ihre Position im Speicher.
   function getTypeOrder(types) {
     const known = [...new Set(['game', 'tool', 'misc', ...Object.keys(B.data.types),
-      ...B.data.repos.map(repo => (typeof repo.type === 'string' && repo.type.trim()) ? repo.type : 'misc'), ...types])];
+      ...B.data.allRepos().map(repo => (typeof repo.type === 'string' && repo.type.trim()) ? repo.type : 'misc'), ...types])];
     const saved = B.storage.get('launcherTypeOrder') || [];
     return [...saved.filter(type => known.includes(type)), ...known.filter(type => !saved.includes(type))];
   }
@@ -192,7 +192,7 @@
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.className = 'launcher-app';
-    tile.dataset.label = repo.label;
+    tile.dataset.label = B.data.repoId(repo);
     tile.title = repo.url ? repo.label + ' öffnen' : repo.label;
     tile.setAttribute('aria-label', repo.label + (repo.url ? ' öffnen' : '') + '. Symbol gedrückt halten zum Sortieren.');
 
@@ -276,8 +276,8 @@
   // Wie bisher keine Favoriten, zusaetzlich nur Apps mit nichtleerer URL.
   // Relative URLs aus einer produktiven repos.js bleiben zulaessig.
   function availableApps() {
-    return B.data.repos.filter(repo =>
-      typeof repo.url === 'string' && repo.url.trim() !== '' && !B.favorites.isFavorite(repo.label)
+    return B.data.allRepos().filter(repo =>
+      typeof repo.url === 'string' && repo.url.trim() !== '' && !B.favorites.isFavorite(B.data.repoId(repo))
     );
   }
 
@@ -355,7 +355,7 @@
         const option = document.createElement('button');
         option.type = 'button';
         option.className = 'launcher-add-option';
-        option.dataset.label = repo.label;
+        option.dataset.label = B.data.repoId(repo);
         const icon = document.createElement('span');
         icon.className = 'launcher-add-option-icon';
         if (repo.img) {

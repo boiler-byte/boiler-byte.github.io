@@ -2,7 +2,6 @@
 (function (B) {
   'use strict';
 
-  const s = B.state;
   const types = B.data.types;
   const STATUS = B.data.STATUS;
   const isFavorite = label => B.favorites.isFavorite(label);
@@ -10,21 +9,17 @@
 
   // ---------- SVG-Stern ----------
   const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.95 5.98 6.6.96-4.78 4.66 1.13 6.57L12 17.58l-5.9 3.09 1.13-6.57L2.45 9.44l6.6-.96L12 2.5z"/></svg>';
-  const TRASH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 4v6m4-6v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
   function syncFavoriteButton(button, favorite, label) {
-    const trash = button.classList.contains('is-trash');
     button.classList.toggle('is-fav', favorite);
     button.setAttribute('aria-pressed', String(favorite));
-    const action = trash ? 'Aus Launcher entfernen: ' :
-      (favorite ? 'Aus Favoriten entfernen: ' : 'Zu Favoriten hinzufügen: ');
+    const action = favorite ? 'Aus Favoriten entfernen: ' : 'Zu Favoriten hinzufügen: ';
     button.setAttribute('aria-label', action + label);
-    button.title = trash ? 'Aus Launcher entfernen' :
-      (favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen');
+    button.title = favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen';
   }
 
   // ---------- KARTEN ERZEUGEN ----------
-  function createCard(repo, index, { groupPreview = false, favoriteVariant = 'star' } = {}) {
+  function createCard(repo, index, { groupPreview = false } = {}) {
     const card = document.createElement('article');
     card.className = 'card';
 
@@ -37,7 +32,7 @@
     }
 
     card.dataset.type = repo.type;
-    card.dataset.label = repo.label;
+    card.dataset.label = B.data.repoId(repo);
     card.setAttribute('tabindex', '0');
     card.setAttribute('aria-label', `${repo.label} – ${repo.description}`);
 
@@ -94,35 +89,27 @@
       imageDiv.appendChild(sBadge);
     }
 
-    // Stern auf normalen Karten; Muelleimer nur in der Launcher-Liste.
+    // Favoriten-Stern für die Workspace-Favoriten.
     const favBtn = document.createElement('button');
     favBtn.type = 'button';
-    favBtn.className = 'fav-btn' + (favoriteVariant === 'trash' ? ' is-trash' : '');
-    favBtn.innerHTML = favoriteVariant === 'trash' ? TRASH_SVG : STAR_SVG;
-    syncFavoriteButton(favBtn, isFavorite(repo.label), repo.label);
+    favBtn.className = 'fav-btn';
+    favBtn.innerHTML = STAR_SVG;
+    syncFavoriteButton(favBtn, isFavorite(B.data.repoId(repo)), repo.label);
 
     favBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       e.preventDefault();
-      const nowFav = toggleFavorite(repo.label);
+      const nowFav = toggleFavorite(B.data.repoId(repo));
       syncFavoriteButton(favBtn, nowFav, repo.label);
       favBtn.classList.remove('pop');
       void favBtn.offsetWidth; // reflow, um Animation neu zu starten
       favBtn.classList.add('pop');
       // Favoriten-Sterne in bereits gerenderten, versteckten Bereichen synchron halten.
       document.querySelectorAll('.card[data-label] .fav-btn').forEach(button => {
-        if (button.closest('.card').dataset.label !== repo.label) return;
+        if (button.closest('.card').dataset.label !== B.data.repoId(repo)) return;
         syncFavoriteButton(button, nowFav, repo.label);
       });
-
-      // Nur im Launcher verschwindet eine entfernte Favoritenkarte.
-      if (s.section === 'launcher' && !nowFav) {
-        card.style.opacity = '0';
-        card.style.transform = 'scale(0.95)';
-        setTimeout(() => {
-          if (s.section === 'launcher') B.renderer.renderLauncher();
-        }, 220);
-      }
+      B.discover?.refreshFavorites();
     });
 
     // Verhindert, dass der Stern das Karten-Keyboard-Event auslöst

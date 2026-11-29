@@ -1,5 +1,5 @@
 /* Eigenstaendige Workspace-App. Katalog & Einstellungen kommen vom Boiler Room.
-   Repos werden nach Bedarf in ungesandboxte, wiederverwendbare iFrames geladen. */
+   Repos werden nach Bedarf in wiederverwendbare iFrames oder Extra-Tabs geladen. */
 (function (B) {
   'use strict';
 
@@ -22,7 +22,9 @@
   let surfaceTransition = null;
   const types = B.data.types;
   const repoMap = new Map();
-  const groups = B.data.getGroups();
+  const repoId = B.data.repoId;
+  let groups;
+  let catalogSignature = null;
   const frames = new Map();
   // Keine Sandbox; notwendige Browser-Berechtigungen explizit an die App delegieren.
   // Die Berechtigungen des Top-Level-Dokuments und Browser-Abfragen gelten weiterhin.
@@ -33,12 +35,18 @@
     'screen-wake-lock', 'midi'
   ].map(feature => feature + ' *').join('; ');
 
-  for (const repo of B.data.repos) {
-    if (!repo || typeof repo.label !== 'string' || !repo.label.trim() || repoMap.has(repo.label)) continue;
-    repoMap.set(repo.label, repo);
-  }
-
   B.storage.init();
+  function loadCatalog() {
+    const repos = B.data.workspaceRepos();
+    const signature = JSON.stringify(repos);
+    if (signature === catalogSignature) return false;
+    catalogSignature = signature;
+    repoMap.clear();
+    for (const repo of repos) repoMap.set(repoId(repo), repo);
+    groups = B.data.getGroups(repos);
+    return true;
+  }
+  loadCatalog();
   B.favorites.load();
   B.favorites.loadOrder();
   let state = B.storage.get('workspace');
@@ -58,7 +66,7 @@
     try {
       const records = await B.offline.snapshot();
       if (revision !== offlineRevision) return;
-      offlineRecords = new Map(records.map(record => [record.id, record]));
+      offlineRecords = B.offline.recordMap(records, [...repoMap.values()]);
       if (render) {
         if (edit || press) {
           homeRefreshPending = true;
@@ -100,7 +108,7 @@
 
   function searchCatalog(query) {
     const rank = new Map(recentLabels().map((label, index) => [label, index]));
-    const position = repo => rank.get(repo.label) ?? Infinity;
+    const position = repo => rank.get(repoId(repo)) ?? Infinity;
     return catalogApps().map((repo, index) => ({ repo, index, score: B.searchRelevance.score(repo, query) }))
       .filter(item => item.score >= 0)
       .sort((a, b) => (position(a.repo) - position(b.repo)) || b.score - a.score || a.index - b.index)
@@ -162,7 +170,7 @@
     return empty;
   }
   function updateAppItemStatus(button, repo) {
-    const installed = Boolean(B.offline.localEntry(repo, offlineRecords.get(repo.label)));
+    const installed = Boolean(B.offline.localEntry(repo, offlineRecords.get(repoId(repo))));
     const typeLabel = resolveURL(repo.url) ? (types[repo.type]?.label || repo.type || 'App') : 'Information';
     button.classList.toggle('is-installed', installed);
     button.title = repo.label;
@@ -179,7 +187,8 @@
     const oldCards = new Map(old.filter(node => node.classList.contains('app-card')).map(node => [node.dataset.label, node]));
     const empty = old.find(node => node.classList.contains('home-empty'));
     const next = repos.map(repo => {
-      const card = oldCards.get(repo.label) || createAppItem(repo, true);
+      const previous = oldCards.get(repoId(repo));
+      const card = previous?._repoSignature === JSON.stringify(repo) ? previous : createAppItem(repo, true);
       updateFavoriteCard(card, repo); return card;
     });
     if (!next.length && emptyMessage) next.push(empty || emptyHomeItem(emptyMessage));
@@ -283,7 +292,7 @@
   function syncToolbarFavorite() {
     const repo = repoMap.get(state.app);
     const available = Boolean(resolveURL(repo?.url));
-    const favorite = available && B.favorites.isFavorite(repo.label);
+    const favorite = available && B.favorites.isFavorite(repoId(repo));
     const button = ui.favoriteApp;
     button.disabled = !available;
     button.classList.toggle('is-fav', favorite);
@@ -459,7 +468,7 @@
   }
 
   function populatePicker() {
-    ui.workspaceSelect.append(new Option('Favoriten', FAVORITES));
+    ui.workspaceSelect.replaceChildren(new Option('Favoriten', FAVORITES));
     for (const [id, group] of groups) {
       ui.workspaceSelect.append(new Option(group.label, GROUP_PREFIX + id));
     }
@@ -487,9 +496,9 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'workspace-fav';
-    button.dataset.label = repo.label;
+    button.dataset.label = repoId(repo);
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.95 5.98 6.6.96-4.78 4.66 1.13 6.57L12 17.58l-5.9 3.09 1.13-6.57L2.45 9.44l6.6-.96L12 2.5z"/></svg>';
-    const favorite = B.favorites.isFavorite(repo.label);
+    const favorite = B.favorites.isFavorite(repoId(repo));
     button.classList.toggle('is-fav', favorite);
     button.setAttribute('aria-pressed', String(favorite));
     button.title = favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen';
@@ -497,7 +506,7 @@
     button.addEventListener('click', () => {
       const oldStar = button.querySelector('svg');
       const rect = oldStar.getBoundingClientRect();
-      const added = B.favorites.toggleFavorite(repo.label);
+      const added = B.favorites.toggleFavorite(repoId(repo));
       refreshFavorites();
       // The new favorite is hidden on re-render; a detached visual star finishes
       // the original bounce without keeping a second interactive control alive.
@@ -521,7 +530,7 @@
     icon.className = 'app-icon';
     icon.setAttribute('aria-hidden', 'true');
     icon.textContent = repo.icon || repo.label.slice(0, 1).toLocaleUpperCase('de');
-    const imgURL = resolveURL(repo.img);
+    const imgURL = typeof repo.img === 'string' && /^data:image\/webp;base64,/i.test(repo.img) ? repo.img : resolveURL(repo.img);
     if (imgURL) {
       const image = new Image();
       image.alt = '';
@@ -539,7 +548,9 @@
     ui.current.classList.toggle('is-app', Boolean(repo));
     ui.currentApp.textContent = repo?.label || 'Workspace';
     ui.currentWorkspace.hidden = Boolean(repo);
-    ui.current.title = repo?.label || 'Workspace · der Boiler Room';
+    ui.current.title = repo?.label || 'Zum Boiler Room';
+    if (repo) ui.current.removeAttribute('href');
+    else ui.current.setAttribute('href', '../index.html');
     if (repo) {
       ui.currentIcon.replaceChildren(createAppIcon(repo, true));
     } else {
@@ -556,7 +567,7 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'app-item';
-    button.dataset.label = repo.label;
+    button.dataset.label = repoId(repo);
     button.title = repo.label;
     const icon = createAppIcon(repo);
     const copy = document.createElement('span');
@@ -576,17 +587,18 @@
     button.append(icon, copy, dot);
     button.addEventListener('click', event => {
       if (card && (item.classList.contains('is-editing') || item._suppressClickUntil > Date.now())) { event.preventDefault(); return; }
-      openApp(repo.label);
+      openApp(repoId(repo));
       if (recent) ui.toolbarMenuToggle.focus({ preventScroll: true });
     });
     item.append(button);
     if (card) {
-      item.dataset.label = repo.label;
+      item.dataset.label = repoId(repo);
+      item._repoSignature = JSON.stringify(repo);
       button.setAttribute('aria-haspopup', 'true');
       button.draggable = false;
       bindAppEdit(item, button, repo);
     }
-    if (!recent && !B.favorites.isFavorite(repo.label)) item.append(createFavoriteButton(repo));
+    if (!recent && !B.favorites.isFavorite(repoId(repo))) item.append(createFavoriteButton(repo));
     return item;
   }
 
@@ -647,7 +659,7 @@
   function paintContext(current) {
     if (edit !== current || !current.menu) return;
     const { repo, menu, description } = current;
-    const busy = current.busy || offlineOperations.has(repo.label);
+    const busy = current.busy || offlineOperations.has(repoId(repo));
     menu.replaceChildren();
     const action = (label, run, disabled = false) => {
       const button = document.createElement('button');
@@ -656,10 +668,14 @@
     };
     const note = text => { const p = document.createElement('p'); p.textContent = text; menu.append(p); };
     B.favorites.load();
-    action(B.favorites.isFavorite(repo.label) ? 'Favorit entfernen' : 'Favorit hinzufügen', () => {
-      B.favorites.toggleFavorite(repo.label); closeEdit(false); refreshFavorites(); flushHomeRefresh();
+    action(B.favorites.isFavorite(repoId(repo)) ? 'Favorit entfernen' : 'Favorit hinzufügen', () => {
+      B.favorites.toggleFavorite(repoId(repo)); closeEdit(false); refreshFavorites(); flushHomeRefresh();
     }, busy);
-    const installed = offlineRecords.get(repo.label);
+    action('Bearbeiten', () => {
+      closeEdit();
+      B.workspaceCustom?.edit(repoId(repo));
+    }, busy);
+    const installed = offlineRecords.get(repoId(repo));
     if (repo.boiler_room_pwa === true) {
       if (current.checking) note('Version wird geprüft …');
       if (description?.kind === 'package') {
@@ -683,9 +699,9 @@
     more.setAttribute('aria-expanded', 'true');
     current.error = '';
     const eligible = current.repo.boiler_room_pwa === true && B.offline.describe(current.repo).kind === 'candidate';
-    current.checking = eligible && !offlineOperations.has(current.repo.label);
+    current.checking = eligible && !offlineOperations.has(repoId(current.repo));
     paintContext(current);
-    if (!eligible || offlineOperations.has(current.repo.label)) return;
+    if (!eligible || offlineOperations.has(repoId(current.repo))) return;
     try {
       // The worker uses the existing 24h / 7d interval and shared persistent cache.
       // No forced check, no network request while offline.
@@ -702,27 +718,27 @@
   const offlineOperations = new Set();
   async function runContextAction(current, action) {
     const { repo } = current;
-    if (current.busy || offlineOperations.has(repo.label)) return;
-    offlineOperations.add(repo.label); current.busy = true; current.error = ''; current.progress = '';
+    if (current.busy || offlineOperations.has(repoId(repo))) return;
+    offlineOperations.add(repoId(repo)); current.busy = true; current.error = ''; current.progress = '';
     paintContext(current);
     try {
       if (action === 'remove') {
-        await B.offline.request('remove', { id: repo.label });
-        offlineRecords.delete(repo.label);
+        await B.offline.request('remove', { id: offlineRecords.get(repoId(repo))?.id || repoId(repo) });
+        offlineRecords.delete(repoId(repo));
       } else {
-        const result = await B.offline.request('install', { repo: { label: repo.label, url: repo.url } }, progress => {
+        const result = await B.offline.request('install', { repo: { id: repo.id, label: repo.label, url: repo.url, boiler_room_pwa: repo.boiler_room_pwa } }, progress => {
           current.progress = B.offline.progressLabel(progress); paintContext(current);
         });
-        offlineRecords.set(repo.label, { ...result, complete: true });
+        offlineRecords.set(repoId(repo), { ...result, complete: true });
         current.description = { kind: 'package', pkg: result };
       }
       B.toast?.showMessage(action === 'remove' ? 'App deinstalliert.' : action === 'update' ? 'App aktualisiert.' : 'App installiert.');
     } catch (error) {
       current.error = error.message; B.toast?.showMessage(error.message);
     } finally {
-      offlineOperations.delete(repo.label); current.busy = false; current.progress = '';
+      offlineOperations.delete(repoId(repo)); current.busy = false; current.progress = '';
       await refreshOffline(); paintContext(current);
-      if (edit && edit !== current && edit.repo.label === repo.label) paintContext(edit);
+      if (edit && edit !== current && repoId(edit.repo) === repoId(repo)) paintContext(edit);
     }
   }
   function bindAppEdit(item, button, repo) {
@@ -848,11 +864,11 @@
     frame.hidden = true;
     frame.inert = true;
     const entry = { frame, url, loading: true, timer: 0 };
-    frames.set(repo.label, entry);
+    frames.set(repoId(repo), entry);
     function finishLoading() {
       clearTimeout(entry.timer);
       entry.loading = false;
-      if (state.app === repo.label && frames.get(repo.label) === entry) setLoading(entry);
+      if (state.app === repoId(repo) && frames.get(repoId(repo)) === entry) setLoading(entry);
     }
     frame.addEventListener('load', finishLoading);
     frame.addEventListener('error', finishLoading);
@@ -897,17 +913,30 @@
     finishPress(false);
     closeEdit(false);
     setToolbarMenu(false);
-    const token = ++openToken;
     const repo = repoMap.get(label) || null;
-    state.app = repo?.label || null;
+    const originalURL = resolveURL(repo?.url);
+    if (repo?.workspace_iframe === false && originalURL) {
+      // Stay in the current workspace. Opening must happen within the user
+      // gesture, not after the asynchronous package lookup. Online use the
+      // original origin (including its storage and own PWA); offline use a
+      // verified local package if already known.
+      if (save) {
+        const url = navigator.onLine ? originalURL : B.offline.localEntry(repo, offlineRecords.get(repoId(repo))) || originalURL;
+        window.open(url, '_blank', 'noopener,noreferrer');
+        recordUsage(repoId(repo));
+        renderHome(); renderToolbarRecent();
+      }
+      return;
+    }
+    const token = ++openToken;
+    state.app = repoId(repo) || null;
     if (save) {
-      if (resolveURL(repo?.url)) recordUsage(repo.label);
+      if (resolveURL(repo?.url)) recordUsage(repoId(repo));
       persist();
     }
     updateAppSelection();
     renderCurrent(repo);
     document.title = (repo ? repo.label + ' · ' : '') + workspaceLabel(state.selected) + ' · Boiler Room';
-    const originalURL = resolveURL(repo?.url);
     if (!repo || !originalURL) {
       showEmpty(repo);
       return;
@@ -919,10 +948,10 @@
     let pending;
     do { pending = offlineInitial; await pending; } while (pending !== offlineInitial && token === openToken);
     if (token !== openToken) return;
-    const url = B.offline.localEntry(repo, offlineRecords.get(repo.label)) || originalURL;
-    let entry = frames.get(repo.label);
+    const url = B.offline.localEntry(repo, offlineRecords.get(repoId(repo))) || originalURL;
+    let entry = frames.get(repoId(repo));
     if (entry && entry.url !== url) {
-      removeFrame(repo.label);
+      removeFrame(repoId(repo));
       entry = null;
     }
     if (!entry) entry = createFrame(repo, url);
@@ -945,16 +974,53 @@
   }
 
   function refreshFavorites() {
+    const previous = new Map(repoMap);
+    const catalogChanged = loadCatalog();
+    if (catalogChanged) {
+      // Do not reuse an iframe with stale URL, PWA opt-in or start mode.
+      for (const [id, old] of previous) {
+        const repo = repoMap.get(id);
+        if (!repo || old.url !== repo.url || old.boiler_room_pwa !== repo.boiler_room_pwa || repo.workspace_iframe === false) {
+          removeFrame(id);
+          if (state.app === id) showHome();
+        } else if (frames.has(id)) frames.get(id).frame.title = repo.label;
+      }
+      if (state.app && repoMap.has(state.app)) renderCurrent(repoMap.get(state.app));
+      if (!workspaceExists(state.selected)) state.selected = FAVORITES;
+      populatePicker(); ui.workspaceSelect.value = state.selected;
+      ui.homeWorkspaceTitle.textContent = workspaceLabel(state.selected);
+      const managerURL = new URL('offline.html', location.href); managerURL.searchParams.set('workspace', state.selected);
+      ui.offlineManagerLink.href = managerURL.href;
+      activeRepos = members(state.selected);
+    }
     const before = favoritesSignature;
     B.favorites.load();
     B.favorites.loadOrder();
     const next = readFavorites();
     syncToolbarFavorite();
-    if (before === favoritesSignature) return;
+    if (!catalogChanged && before === favoritesSignature) return;
     if (state.selected === FAVORITES) activeRepos = next;
     renderHome();
   }
 
+  B.workspaceCustom = {
+    selectedGroup: () => state.selected.startsWith(GROUP_PREFIX) ? state.selected.slice(GROUP_PREFIX.length) : '',
+    resolveURL,
+    edit(id) {
+      const repo = repoMap.get(id);
+      if (repo) B.appDialog.open(repo);
+    },
+    edited(app) {
+      refreshFavorites();
+      offlineInitial = refreshOffline();
+    },
+    added(app) {
+      refreshFavorites();
+      const target = app.groups.includes(state.selected.slice(GROUP_PREFIX.length)) ? state.selected : FAVORITES;
+      selectWorkspace(target); syncGroupURL();
+      offlineInitial = refreshOffline();
+    }
+  };
   // Deep-Link hat beim Start Vorrang; ohne gueltige Gruppe gilt der gespeicherte Zustand.
   const requestedGroup = new URLSearchParams(location.search).get('group');
   const requestedFavorites = new URLSearchParams(location.search).get('favorites') === '1';
@@ -984,7 +1050,7 @@
   ui.favoriteApp.addEventListener('click', () => {
     const repo = repoMap.get(state.app);
     if (!resolveURL(repo?.url)) return;
-    B.favorites.toggleFavorite(repo.label);
+    B.favorites.toggleFavorite(repoId(repo));
     refreshFavorites();
     ui.storageNotice.hidden = B.storage.isAvailable();
   });

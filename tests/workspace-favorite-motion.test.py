@@ -16,9 +16,9 @@ mock = '''() => {
   let installed = [];
   window.setInstalled = labels => {installed=labels; window.dispatchEvent(new Event('online'))};
   const stores = {workspace:{selected:'favorites'}, favorites:['A','B','C','D'], favoriteOrder:['A','B','C','D'], workspaceRecentApps:['E']};
-  window.BoilerRoom = {data:{repos, types:{tool:{label:'Tool'}}, getGroups:()=>new Map([['all',{label:'Alle',repos}]])},
+  window.BoilerRoom = {data:{repos,repoId:r=>r?.id||r?.label,allRepos:()=>repos,workspaceRepos:()=>repos, types:{tool:{label:'Tool'}}, getGroups:()=>new Map([['all',{label:'Alle',repos}]])},
     storage:{init(){},get:k=>structuredClone(stores[k]??false),set:(k,v)=>{stores[k]=structuredClone(v)},isAvailable:()=>true},
-    offline:{async snapshot(){return installed.map(id=>({id,complete:true}))}, localEntry:(repo,record)=>record?.complete?repo.url:null, supported:false},
+    offline:{recordMap:(records)=>new Map(records.map(r=>[r.id,r])),async snapshot(){return installed.map(id=>({id,complete:true}))}, localEntry:(repo,record)=>record?.complete?repo.url:null, supported:false},
     searchRelevance:{normalize:s=>s.toLowerCase(),score:(r,q)=>r.label.toLowerCase().includes(q)?0:-1},
     toast:{showFavorite(){},showMessage(){}}};
   window.setFavorites = labels => {stores.favorites=labels; stores.favoriteOrder=labels; window.dispatchEvent(new StorageEvent('storage',{key:'boilerRoom'}))};

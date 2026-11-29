@@ -63,7 +63,7 @@
     const status = document.getElementById('launcherOrderStatus');
     if (!status) return;
     const icons = Array.from(grid.querySelectorAll('.launcher-app'));
-    status.textContent = '„' + tile.dataset.label + '“ auf Position ' +
+    status.textContent = '„' + (tile.querySelector('.launcher-app-label')?.textContent || tile.dataset.label) + '“ auf Position ' +
       (icons.indexOf(tile) + 1) + ' von ' + icons.length + ' verschoben.';
   }
 
@@ -208,7 +208,7 @@
     else if (state.original.some((card, i) => state.container.children[i] !== card)) {
       B.favorites.setOrder(getLabels('.card'));
       const status = document.getElementById('launcherOrderStatus');
-      if (status) status.textContent = '„' + state.card.dataset.label + '“ auf Position ' +
+      if (status) status.textContent = '„' + (state.card.querySelector('.card-title')?.textContent || state.card.dataset.label) + '“ auf Position ' +
         (Array.from(state.container.children).indexOf(state.card) + 1) + ' verschoben.';
     }
   }

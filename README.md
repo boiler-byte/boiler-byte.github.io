@@ -1,16 +1,118 @@
-# Boiler Room – App-Plattform v52
+# Boiler Room – App-Plattform v56
 
 Vanilla JavaScript mit **klassischen `<script src="...">`-Dateien**. Keine ES-Module, keine Abhaengigkeiten, kein Build-Prozess.
 
 ## Installation
 
-Inhalt des ZIPs über den bisherigen v51-Projektstand kopieren. Die produktive `repos.js` (Plural) im Stammverzeichnis **erhalten** (die Workspace-Zuordnungen koennen wie unten beschrieben umbenannt werden). Sie wird von `index.html` weiterhin vor allen Modulen geladen:
+Inhalt des ZIPs über den bisherigen v55-Projektstand kopieren. Die produktive `repos.js` (Plural) im Stammverzeichnis **erhalten** (die Workspace-Zuordnungen koennen wie unten beschrieben umbenannt werden). Sie wird von `index.html` weiterhin vor allen Modulen geladen:
 
 ```html
 <script src="repos.js"></script>
 ```
 
 Ihre `originrepos` und `originrepogroups` haben weiterhin Vorrang vor den Fallback-Daten in `js/data.js`. Die Datei `repos.js` sowie eigene `img/`, `fonts/`, `icons/` und `manifest.json` sind nicht Teil dieses ZIPs und duerfen auf dem Host nicht geloescht werden.
+
+## Neu in v56: Entdecken – Highlights und Favoriten
+
+- Highlights: Der automatische 6-Sekunden-Takt bleibt erhalten. Normale Wechsel bleiben weich animiert; am letzten erreichbaren Snap-Punkt wird ohne horizontale Animation direkt zum ersten Highlight gesprungen. Die vorhandenen Pausenregeln und `prefers-reduced-motion` bleiben unverändert.
+- Unter den Highlights erscheint eine horizontale Discover-Shelf „Favoriten“, sobald mindestens eine kuratierte App favorisiert ist. Sie verwendet die gemeinsame Favoritenreihenfolge (`favoriteOrder`), Thumbnail-Vorschau, Scrollpfeile und Drag-/Touch-Bedienung der vorhandenen Shelves. Custom-Apps bleiben wie bisher dem Workspace vorbehalten.
+- Änderungen per Favoritenstern sowie Änderungen aus anderen Tabs werden ohne Neuaufbau der übrigen Discover-Seite übernommen. Beim Entfernen des letzten sichtbaren Favoriten verschwindet die Shelf. Die Speicherstruktur bleibt unverändert.
+- Shell-Cache `shell-v56`, Worker-Version `v56`. Vorhandene Offline-Pakete und Einstellungen werden nicht gelöscht; produktive `repos.js` und Ressourcen erhalten.
+- Prüfung: `node --test tests/*.test.cjs` und Chromium-UI-Regression (`python tests/discover-v56.test.py`) bei 390 und 1280 px mit simuliertem Storage/Netzwerk. Normaler Scroll, direkter Rücksprung, reduzierte Bewegung, Favoritenreihenfolge, tabübergreifende Änderungen, Vorschau und Pfeile geprüft. Physische Mobilgeräte und produktives Hosting nicht geprüft.
+
+## Versionshistorie (v55 und älter)
+
+## Neu in v55: App-Startoption, App bearbeiten und Boiler-Room-Link
+
+### Repo-JSON
+
+```json
+{
+  "id": "custom-550e8400",
+  "label": "Meine Web-App",
+  "url": "https://example.org/index.html",
+  "custom": true,
+  "workspace": true,
+  "workspace_iframe": false,
+  "boiler_room_pwa": true,
+  "groups": ["casual", "poweruser"]
+}
+```
+
+- `workspace_iframe`: optionaler boolescher Schalter, Standard `true`. Fehlende Werte und alle Werte außer dem booleschen `false` behalten den bisherigen iFrame-Start bei. `false` öffnet beim App-Klick einen Extra-Tab. Die Sichtbarkeit (`workspace`), Gruppen und die Offline-Freigabe (`boiler_room_pwa`) sind davon unabhängig.
+- Die Startoption gilt für Favoriten, Gruppen, Suche, zuletzt verwendete Apps und die App-Auswahl im Toolbar-Menü. Ein Extra-Tab wird unmittelbar im Benutzer-Klick mit `_blank` und `noopener,noreferrer` geöffnet. Er wird in „Zuletzt verwendet“ erfasst, ersetzt aber nicht die aktive Workspace-App. Beim Start im Extra-Tab wird online die Original-URL verwendet, damit die App auf ihrer eigenen Origin läuft. Offline wird, sofern bereits im Workspace bekannt und vollständig, die lokale Paket-Start-URL verwendet. Für externe Offline-Apps gelten weiterhin die Einschränkungen des isolierten Offline-Starters aus v54. Ein Browser kann neue Tabs auch als Fenster öffnen oder blockieren.
+- Bereits geladene iFrames werden verworfen, wenn sich App-URL, Offline-Freigabe oder Startoption zu Extra-Tab ändern. Offline-Pakete werden nicht automatisch gelöscht; bei geänderter URL sind vorhandene Pakete nicht mehr als passende Startkopie verwendbar. Eine neu konfigurierte App kann im Offline-Manager erneut installiert werden.
+
+### Workspace – App bearbeiten
+
+- Im Kontextmenü einer App (langes Drücken oder Rechtsklick, dann ⋯) steht „Bearbeiten“ zur Verfügung. Die gleiche Oberfläche wie beim Hinzufügen wird mit den aktuellen Werten geöffnet. Bei beiden Dialogen steht der Schalter „Im Workspace öffnen“ zur Verfügung; ausgeschaltet bedeutet Extra-Tab. Keine sichtbare ID und kein Gruppenfeld, wie in v54.
+- Custom-Apps (`custom: true`) können in allen sichtbaren Feldern bearbeitet werden: URL, Name, Boiler Room PWA, Startoption und Bild (URL, Einfügen, Datei oder Entfernen). Die stabile App-ID, Gruppenzuordnung, Sichtbarkeit und die Position in Favoriten/zuletzt verwendeten Apps bleiben erhalten. Auch Custom-Apps, die in `repos.js` definiert sind, können lokal überlagert werden; die veröffentlichte Definition wird nicht geändert.
+- Repo-Apps (`custom` fehlt oder ist nicht `true`) verwenden denselben Dialog mit gesperrten übrigen Feldern. Ausschließlich `workspace_iframe` ist änderbar. Die gespeicherten Änderungen stehen in `localStorage.boilerRoom.workspaceIframeOverrides`, einer Zuordnung von App-ID (bei älteren Repos ersatzweise Label) zu Boolean, z. B. `{"meine-app": false}`. Sie haben im Workspace Vorrang vor `repos.js`. Custom-App-Änderungen verbleiben in `customApps`. Abbrechen speichert nichts. Keine Synchronisierung zwischen Geräten.
+
+### Workspace – Boiler-Room-Link
+
+- Auf der App-Übersicht sind Brand `db` und der Titel `Workspace / der Boiler Room` gemeinsam ein Link zu `../index.html` (auch bei kleiner Bildschirmbreite). Bei geöffneter App bleibt die Anzeige des aktuellen App-Namens und -Icons ohne Link unverändert. Das Toolbar-Dropdown enthält keinen separaten Boiler-Room-Link mehr.
+
+### Installation und Prüfung
+
+- Shell-Cache `shell-v55`, Worker-Version `v55`. Vorhandene Offline-Pakete und Einstellungen werden nicht gelöscht. Nach Deployment alle Workspace-Tabs und installierten Workspace-Fenster schließen, online erneut öffnen und die aktive Worker-Version prüfen. Produktive `repos.js` und Ressourcen erhalten.
+- Node-Regressionstests: Offline-Manager, ZIP-Download, Fallback, Worker-Diagnose, Kontextmenü, Favoriten und Sortierung. Chromium-UI-Tests mit simuliertem Netzwerk und Speicher: beide Startmodi, `window.open` mit aktiver Benutzerinteraktion, lokale Offline-Start-URL, gesperrte Repo-Felder, Custom-App-Bearbeitung, lokale Überlagerungen, Abbrechen, stabile IDs, Persistenz und Link bei 320/390/1280 px. Realer GitHub-Pages-Betrieb nicht getestet. Der HTTP-Integrationstest für den echten Service-Worker-Lebenszyklus wurde erneut durch die Browser-Richtlinie `ERR_BLOCKED_BY_ADMINISTRATOR` blockiert; die Worker-Zustände wurden in Node simuliert.
+
+## Versionshistorie (v54 und älter)
+
+## Neu in v54: externe Offline-Pakete, Custom-App-Dialog und WebOS
+
+### Workspace – Offline-Manager
+
+- `repo.boiler_room_pwa === true` entscheidet unabhängig von `custom` und der Origin über die Manifestprüfung und die Offline-Bereitstellung. Bei fehlendem oder nicht boolesch wahrem Feld findet weder ein Manifest- noch ein ZIP-Abruf statt. Auch der Start einer bereits gespeicherten App über den Offline-Cache setzt die Freigabe voraus; Paketdaten werden beim Entzug nicht automatisch gelöscht.
+- Beispiel: `https://OWNER.github.io/REPO/index.html` → `https://OWNER.github.io/REPO/boiler-room.json` → `https://OWNER.github.io/REPO/offline.zip`. Wie bisher: Live-Manifest prüfen, optionales ZIP bevorzugen, sonst deklarierte Einzeldateien laden. Dateien müssen weiterhin innerhalb des jeweiligen App-Verzeichnisses liegen. Für externe Apps am Host-Stamm ist `/boiler-room.json` zulässig. Verschiedene Origins mit identischen Verzeichnispfaden werden getrennt behandelt.
+- Die Dateien müssen öffentlich und über CORS lesbar sein (z. B. `Access-Control-Allow-Origin: *` oder die Workspace-Origin; keine Zugangsdaten, keine undurchsichtigen Antworten, keine Weiterleitungen). HTTPS, Browser-Sicherheitsregeln, Manifest-Schema 2, Cache-Control und Größenlimits bleiben maßgeblich. Eine nicht lesbare ZIP-Datei löst wie bisher den Einzel-Download aus. Bei nicht lesbarem Manifest ist keine Installation möglich.
+- Eigene Apps derselben Origin behalten ihre bisherigen Offline-Einstiege. Externe Pakete werden nicht als fremdes JavaScript unter der Workspace-Origin ausgeführt. `external-offline.html` liest die deklarierten Dateien aus dem Paketcache und stellt das HTML mit statischen JS-, CSS-, Bild-, Font- und Medienressourcen als isoliertes `srcdoc`-Dokument in einem IFrame (`sandbox="allow-scripts"`, ohne `allow-same-origin`) bereit. Relative CSS-URLs, CSS-Imports und einfache GET-`fetch()`-Abrufe deklarierter Dateien werden unterstützt. Das verhindert den direkten Zugriff externer App-Skripte auf den Workspace-Storage. Die virtuellen externen Rohdateipfade werden vom Worker nicht als ausführbare Dokumente ausgeliefert. Die originale App-URL bleibt im Repo und beim Teilen erhalten.
+- Grenzen des externen Offline-Starts: statische Einzel-Seiten-Apps, max. 64 MiB dekodierte Paketdaten. Keine Garantie für komplexe ES-Modulimporte, dynamische Skript-/Asset-Lader, Mehrseiten-Navigation, eigene Service Worker, Origin-gebundene lokale Daten (localStorage/IndexedDB), Login, APIs oder externe Netzwerkressourcen. Der Starter ersetzt keine eigene PWA der fremden Origin. Der Offline-Manager weist auf den isolierten Start hin; das deklarierte Offline-Mode-Feld allein garantiert nicht die Laufzeitkompatibilität. Ohne installiertes Paket erfolgt der Start wie zuvor über die Original-URL; dort gelten die Einbettungsregeln der App.
+- Neuer Shell-Cache `shell-v54`. Die Paket- und Index-Caches bleiben unverändert. Zur Aktualisierung alle Workspace-Tabs/PWA-Fenster schließen und online neu öffnen; aktive Worker-Version `v54` prüfen.
+
+### Workspace – Custom-App hinzufügen
+
+- App-ID, Ermitteln-Button und Gruppenfeld entfallen aus dem Formular. Die UUID wird weiterhin intern vergeben. Name und Bild werden beim Ändern der URL automatisch ermittelt, sofern CORS und Netzwerk es erlauben. Manuelle Eingaben und Bildkonvertierung nach WebP (256 × 256) bleiben erhalten.
+- Neu hinzugefügte Apps bleiben Favoriten. Wird der Dialog aus einer Gruppe geöffnet, übernimmt die App automatisch diese Gruppe; aus der Favoritenansicht wird `groups: []` gespeichert. Bereits vorhandene Gruppen bleiben unverändert.
+
+### Boiler Room
+
+- Der Launcher-Bereich einschließlich Tab, Markup, Skripten und eigener Styles entfällt. Entdecken, Bibliothek und Über bleiben. Die Favoriten und ihre Reihenfolge werden nicht gelöscht; sie stehen im Workspace zur Verfügung. Ein gespeicherter letzter Bereich `launcher` wird auf `about` migriert. Unter Über steht der Workspace-Link sowie der neue Abschnitt zur WebOS-Philosophie.
+- Beim Kopieren über den alten Projektstand können `js/launcher.js` und `js/drag.js` gelöscht werden; sie werden nicht mehr eingebunden.
+
+### Prüfung
+
+- Node: Worker-/Cache-Simulation einschließlich externer ZIP-Anfragen, Fallback, boolescher Freigabe, Host-Trennung, atomaren Updates und Sperre externer Rohdateien; Offline-Manager, Workspace-Kontextmenü und Worker-Versionszustände.
+- Chromium mit simuliertem CacheStorage: isolierter Offline-Starter mit HTML, JS, CSS inklusive verschachteltem Import, SVG, lokalem JSON-Fetch und geprüftem fehlendem Zugriff auf den Parent bzw. localStorage. Chromium-Dialogtest: reduzierte Felder, automatische Metadaten, CORS-Fallback, WebP und Persistenz. Plattformnavigation bei 320, 390 und 1280 px.
+- Echter HTTP-/GitHub-Pages-Betrieb und realer Service-Worker-Lebenszyklus: nicht verifiziert, da die Testumgebung lokale HTTP-Navigation administrativ blockiert. Der Starter wurde separat im Browser mit Cache-Simulation geprüft.
+
+## Versionshistorie (v53 und älter)
+
+Die folgenden Abschnitte dokumentieren frühere Stände. Aussagen zum Launcher und zur Same-Origin-Beschränkung wurden durch v54 ersetzt.
+
+## Neu in v53: Repo-ID, Custom-Apps und Workspace-Gruppen
+
+```json
+{
+  "id": "custom-550e8400",
+  "label": "Meine Web-App",
+  "url": "https://example.org/index.html",
+  "boiler_room_pwa": true,
+  "custom": true,
+  "workspace": false,
+  "groups": ["casual", "poweruser"]
+}
+```
+
+- `id`: optionaler stabiler, eindeutiger String. Fehlt er, bleibt das Label die Referenz. Bei nachträglich ergänzten IDs werden eindeutig zuordenbare alte Label-Referenzen in Favoriten, Reihenfolge, zuletzt verwendeten Apps und Workspace-Einstellungen migriert. Offline-Pakete werden anhand der ursprünglichen App-URL weiter erkannt und bei der nächsten erfolgreichen Aktualisierung auf die ID umgestellt. Für eine gleichzeitige Namens- und ID-Änderung ist keine automatische Zuordnung möglich; zuerst ID vergeben, dann umbenennen.
+- `custom`: boolesch, Standard `false`. Externe Apps (`true`) erscheinen nicht in der kuratierten Bibliothek und Discover; sie stehen dem Workspace und Launcher zur Verfügung. Lokal hinzugefügte Apps liegen in `localStorage.boilerRoom.customApps` und ändern niemals die veröffentlichte `repos.js`. Keine Geräte-/Browser-Synchronisation.
+- `workspace`: boolesch, Standard `true`. `false` blendet die App aus dem Workspace einschließlich Suche, Favoritenansicht, Gruppen und Offline-Manager aus; die App bleibt im Launcher bzw. (bei eigenen Repos) in der Bibliothek verfügbar. Bereits installierte Pakete werden dabei nicht gelöscht.
+- `groups`: Array von Gruppen-IDs; auch ein leeres Array ist maßgeblich. Fehlt `groups`, sind alte `workspace`-Strings/Arrays und `group` noch als Fallback zulässig. `originrepogroups` definiert wie bisher Namen und Bilder. Gruppen können bei Custom-Apps lokal ergänzt werden.
+- Das Plus vor der Workspace-Suche öffnet einen Dialog: automatisch erzeugte ID, HTTP(S)-URL, Name, Schalter für `boiler_room_pwa`, Bildvorschau mit URL, Ermitteln, Bild einfügen (auch Strg+V) oder Bilddatei wählen. Eingefügte und ausgewählte Bilder werden lokal auf ein transparentes 256 × 256 Pixel großes Quadrat eingepasst und als WebP gespeichert. Externe Bild-URLs bleiben URLs; ihre Offline-Verfügbarkeit ist nicht garantiert.
+- Metadaten werden ohne fremden Proxy und ohne Zugangsdaten aus zugänglichem HTML gelesen (App-Name, Open Graph, Titel, Icon). Bei CORS-/Netzwerkblockade stehen Domain und `/favicon.ico` als Vorschlag zur Verfügung. Manuelle Eingaben haben Vorrang. Einbettung externer Seiten hängt von deren CSP-/X-Frame-Options-Headern ab. Zentrale Offline-Pakete bleiben auf kompatible Apps derselben Origin beschränkt; der Schalter allein hebt diese Grenze nicht auf.
+- Beim Hinzufügen wird die App sofort als Favorit gespeichert. Die optionalen Gruppen sind mit der aktuellen Gruppe vorbelegt. Änderungen werden im Workspace über den gemeinsamen Browser-Speicher sichtbar. Die neue App lässt sich ohne Neuladen starten.
+- Neuer Shell-Cache `shell-v53`. Alle bisherigen Einstellungen und Offline-Pakete bleiben erhalten. Nach Deployment alle Workspace-Fenster schließen und online neu öffnen; aktive Worker-Version `v53` prüfen.
 
 ## Neu in v52: Service-Worker- und ZIP-Diagnose
 
@@ -270,7 +372,7 @@ Geändert: `index.html`, `css/platform.css`, `js/launcher.js`, `README.md`.
 {
   label: 'Textanalyse',
   type: 'tool',
-  workspace: 'dev',
+  groups: ['dev'],
   url: 'https://myprojectpages.github.io/Textanalyse/',
   boiler_room_pwa: true // seit v41 für den Offline-Manager erforderlich
 }
@@ -309,7 +411,7 @@ Keine Authentifizierung, Weiterleitungen (außer der üblichen Verzeichnis-URL, 
 
 Der Manager bleibt aus der Workspace-Sidebar erreichbar. Einzel-/Sammelbereitstellung, Reparatur, Versionsupdate und Entfernen bleiben erhalten. Updates werden atomar gespeichert; bei einem fehlgeschlagenen Download bleibt das alte Paket erhalten. Installierte Pakete können offline entfernt werden, ohne Favoriten oder App-Nutzerdaten zu löschen. Speicher ist browserprofilbezogen und kann vom Browser freigegeben werden.
 
-Produktive `repos.js` und eigene Ressourcen erhalten; `repo.offline` wird ignoriert und kann gelöscht werden. Jede kompatible App benötigt eine eigene `boiler-room.json`. Bestehende v24-Pakete werden nicht pauschal gelöscht; sie bleiben nur dann als Offline-Einstieg nutzbar, wenn ihre gespeicherte URL zu `repo.url` passt. Sie können nach dem Manifest-Update neu bereitgestellt oder entfernt werden. Aktuelle Shell: `shell-v52`. Nach dem Deployment alle alten Workspace-Tabs/PWA-Fenster schließen und online erneut öffnen, damit der neue Worker aktiviert wird.
+Produktive `repos.js` und eigene Ressourcen erhalten; `repo.offline` wird ignoriert und kann gelöscht werden. Jede kompatible App benötigt eine eigene `boiler-room.json`. Bestehende v24-Pakete werden nicht pauschal gelöscht; sie bleiben nur dann als Offline-Einstieg nutzbar, wenn ihre gespeicherte URL zu `repo.url` passt. Sie können nach dem Manifest-Update neu bereitgestellt oder entfernt werden. Aktuelle Shell: `shell-v54`. Nach dem Deployment alle alten Workspace-Tabs/PWA-Fenster schließen und online erneut öffnen, damit der neue Worker aktiviert wird.
 
 Beispiel: `workspace/apps/offline-demo/` enthält den Notizblock samt Manifest und Changelog. Bei produktiver `repos.js` kann er optional als normaler Repo-Eintrag mit `url: 'workspace/apps/offline-demo/index.html'` und `boiler_room_pwa: true` aufgenommen werden.
 
@@ -331,7 +433,7 @@ Geändert: `workspace/index.html`, `workspace/workspace.css`, `README.md`. Neu: 
 
 Prüfung v23: JavaScript-Syntax, Manifest und Icon-Abmessungen sowie simulierte Service-Worker-Lifecycle- und Fetch-Tests (Offline-Shell, Deep-Links, Katalog-Aktualisierung, Cache-Isolation) bestanden. Chromium blockiert lokale URL-Navigation in der Testumgebung (`ERR_BLOCKED_BY_ADMINISTRATOR`); die tatsächliche Browserinstallation und der Offline-Start auf einem Gerät wurden daher nicht geprüft.
 
-## Neu in v22: repo.workspace
+## Neu in v22: repo.workspace (historisch; ab v53 wieder `groups`)
 
 - Die kanonische Workspace-Zuordnung eines Repos heisst `workspace` statt `group`.
 - Einzelne ID: `workspace: 'dev'`; mehrere IDs: `workspace: ['dev', 'cards']`.

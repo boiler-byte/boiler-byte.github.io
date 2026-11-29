@@ -60,6 +60,19 @@ const originrepos = [
     tags: ['Notizen', 'Kanban', 'Projekte', 'Aufgaben', 'Kalender', 'HTML', 'CSS', 'XML', 'SVG']
 },
 {
+    label: "Workspace",
+    img: 'img/app/workspace.webp',
+    preview: 'img/app/workspace-preview.webp',
+    workspace: 'dev',
+    boiler_room_pwa: true,
+    description: 'Das Web OS - Mit Offline-Manager.',
+    type: 'tool',
+    url: 'https://boiler-byte.github.io/workspace/',
+    year: 2026,
+    workspace: false,
+    tags: ['App Launcher', 'PWA', 'Offline' ]
+},
+{
     label: "Diff Text",
     img: 'img/app/diff.svg',
     preview: 'img/app/diff-preview.webp',

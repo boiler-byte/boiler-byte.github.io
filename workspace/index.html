@@ -20,13 +20,13 @@
   <div class="workspace" id="workspace">
     <main class="main" id="main">
       <header class="toolbar">
-        <div class="current" id="current" title="Workspace · der Boiler Room">
+        <a class="current" id="current" href="../index.html" title="Zum Boiler Room">
           <span id="currentIcon" class="current-icon" aria-hidden="true"><span class="brand-mark">db</span></span>
           <div class="current-copy" aria-live="polite">
             <h1 id="currentApp">Workspace</h1>
             <span id="currentWorkspace" class="current-workspace">der Boiler Room</span>
           </div>
-        </div>
+        </a>
         <button id="homeApp" class="icon-button" type="button" title="App-Übersicht" aria-label="App-Übersicht">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>
         </button>
@@ -62,10 +62,6 @@
               <span>Workspace installieren</span>
             </button>
             <p id="installWorkspaceHelp" class="toolbar-install-help" hidden>Falls verfügbar, im Browser-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen. Auf iPhone/iPad in Safari: Teilen → Zum Home-Bildschirm.</p>
-            <a id="boilerRoomLink" class="toolbar-menu-offline" href="../index.html">
-              <span class="brand-mark" aria-hidden="true">db</span>
-              <span>der Boiler Room</span>
-            </a>
             <a id="offlineManagerLink" class="toolbar-menu-offline offline-manager-link" href="offline.html">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
               <span>Offline-Manager</span>
@@ -83,6 +79,7 @@
           <div class="home-content">
             <div class="home-page-heading">
               <h2 id="homePageTitle">Apps</h2>
+              <button id="addCustomApp" class="icon-button" type="button" title="Custom-App hinzufügen" aria-label="Custom-App hinzufügen" aria-haspopup="dialog" aria-controls="customAppDialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
               <button id="homeSearchToggle" class="icon-button" type="button" aria-controls="homeSearchWrap" aria-expanded="false" title="Suche öffnen" aria-label="Suche öffnen">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></svg>
               </button>
@@ -118,6 +115,29 @@
       </div>
     </main>
   </div>
+  <dialog id="customAppDialog" class="custom-app-dialog" aria-labelledby="customAppTitle">
+    <form id="customAppForm" class="custom-app-form">
+      <header><h2 id="customAppTitle">Custom-App hinzufügen</h2><button id="customAppClose" class="icon-button" type="button" aria-label="Dialog schließen" title="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+      <label for="customAppUrl">URL</label>
+      <input id="customAppUrl" type="url" placeholder="https://example.org/index.html" required autocomplete="url" spellcheck="false" autofocus>
+      <label for="customAppLabel">Name <small>optional automatisch ermitteln</small></label>
+      <input id="customAppLabel" maxlength="200" placeholder="Meine Web-App" autocomplete="off">
+      <div class="custom-switch-row"><div><label for="customAppPwa">Boiler Room PWA</label><small>Für den Offline-Manager freigeben (kompatible öffentliche Apps)</small></div><input id="customAppPwa" type="checkbox" role="switch" class="custom-switch"></div>
+      <div class="custom-switch-row"><div><label for="customAppIframe">Im Workspace öffnen</label><small>Aus: App wird in einem Extra-Tab geöffnet.</small></div><input id="customAppIframe" type="checkbox" role="switch" class="custom-switch" checked></div>
+      <p id="customAppRepoNotice" class="custom-status" hidden>Bei Repo-Apps kann nur die Startoption geändert werden.</p>
+      <fieldset id="customAppImageField" class="custom-image-field"><legend>App-Bild</legend>
+        <div class="custom-image-row"><div id="customAppPreview" class="custom-image-preview" aria-hidden="true">A</div><div class="custom-image-options">
+          <label for="customAppImageUrl">Bild-URL</label><input id="customAppImageUrl" type="url" placeholder="https://…/icon.png" spellcheck="false">
+          <div class="custom-field-row custom-image-buttons"><button id="customAppPaste" class="custom-secondary" type="button">Bild einfügen</button><label class="custom-secondary custom-file-label" for="customAppFile">Datei wählen</label><input type="file" id="customAppFile" accept="image/*" class="custom-file-input" aria-label="Bilddatei auswählen"></div>
+          <button id="customAppImageClear" class="custom-text-button" type="button">Bild entfernen</button>
+        </div></div>
+        <small>Eingefügte oder ausgewählte Bilder werden als WebP (256 × 256 Pixel) gespeichert. Auch Strg+V ist möglich.</small>
+      </fieldset>
+      <p id="customAppStatus" class="custom-status" role="status" aria-live="polite"></p>
+      <p id="customAppError" class="custom-error" role="alert" hidden></p>
+      <footer><button id="customAppCancel" class="custom-secondary" type="button">Abbrechen</button><button id="customAppSave" class="custom-primary" type="submit">Hinzufügen</button></footer>
+    </form>
+  </dialog>
   <div id="toastStack" class="toast-stack" role="status" aria-live="polite" aria-atomic="false"></div>
   <script>window.BoilerRoom = window.BoilerRoom || {};</script>
   <script src="../js/data.js"></script>
@@ -128,5 +148,6 @@
   <script src="offline-model.js"></script>
   <script src="offline-client.js"></script>
   <script src="workspace.js"></script>
+  <script src="custom-app.js"></script>
 </body>
 </html>

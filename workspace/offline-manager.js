@@ -5,12 +5,19 @@
   const ui = Object.fromEntries(['workspaceBack','connectionStatus','offlineWorkspace','checkVersions','checkVersionsLabel','lastVersionCheck','filterReady','filterPending','filterUnsupported','updateAll','installAll','removeAll','metricReady','metricPending',
     'metricUnsupported','coverage','workspaceSummary','serviceNotice','operationPanel','operationText','operationProgress','offlineSearch',
     'offlineList','storageSummary','protectStorage'].map(id => [id, $(id)]));
-  const groups = B.data.getGroups();
-  const catalog = new Map();
-  for (const repo of B.data.repos) if (repo && typeof repo.label === 'string' && repo.label.trim() && !catalog.has(repo.label)) catalog.set(repo.label, repo);
-  // Preserve canonical first-entry identity, then require explicit boolean opt-in.
-  for (const [id, repo] of catalog) if (repo.boiler_room_pwa !== true) catalog.delete(id);
   B.storage.init();
+  const repoId = B.data.repoId;
+  let groups, catalog = new Map(), catalogSignature = null;
+  function loadCatalog() {
+    const repos = B.data.workspaceRepos();
+    const signature = JSON.stringify(repos);
+    if (signature === catalogSignature) return false;
+    catalogSignature = signature;
+    groups = B.data.getGroups(repos);
+    catalog = new Map(repos.filter(repo => repo.boiler_room_pwa === true).map(repo => [repoId(repo),repo]));
+    return true;
+  }
+  loadCatalog();
   let installed = new Map(), descriptions = new Map(), busy = false, available = false, checked = false, revision = 0;
   let activeRefresh = null, checking = false, metricFilter = null;
   const metricMatches = {
@@ -21,7 +28,7 @@
   const metricButtons = { ready:ui.filterReady, pending:ui.filterPending, unsupported:ui.filterUnsupported };
   function renderLastCheck() {
     const timestamps = members().filter(repo => B.offline.describe(repo).kind === 'candidate')
-      .map(repo => descriptions.get(repo.label)?.checkedAt).filter(t => Number.isFinite(t) && t > 0);
+      .map(repo => descriptions.get(repoId(repo))?.checkedAt).filter(t => Number.isFinite(t) && t > 0);
     const latest = timestamps.length ? Math.max(...timestamps) : 0;
     const minutes = Math.floor(Math.max(0,Date.now()-latest)/60000);
     const unit = minutes < 60 ? 'Minute' : minutes < 1440 ? 'Stunde' : 'Tag';
@@ -30,8 +37,14 @@
     ui.lastVersionCheck.title = latest ? 'Letzte Manifestprüfung im gewählten Bereich: ' + new Date(latest).toLocaleString('de-DE') : '';
   }
   const states = { ready: 'Offline bereit', update: 'Update verfügbar', incomplete: 'Unvollständig', missing: 'Bereitstellbar', unsupported: 'Kein Offline-Paket', info: 'Information', obsolete: 'Nicht mehr zugeordnet', unknown: 'Manifest nicht geprüft', saved: 'Offline gespeichert' };
-  const selections = new Map([['all','Alle Apps'],['favorites','Favoriten'], ...[...groups].map(([id,g]) => ['group:'+id,g.label])]);
-  for (const [value,label] of selections) ui.offlineWorkspace.append(new Option(label,value));
+  let selections;
+  function populateSelections() {
+    const prior = ui.offlineWorkspace.value;
+    selections = new Map([['all','Alle Apps'],['favorites','Favoriten'], ...[...groups].map(([id,g]) => ['group:'+id,g.label])]);
+    ui.offlineWorkspace.replaceChildren(...[...selections].map(([value,label]) => new Option(label,value)));
+    ui.offlineWorkspace.value = selections.has(prior) ? prior : 'favorites';
+  }
+  populateSelections();
   const requested = new URLSearchParams(location.search).get('workspace');
   const stored = B.storage.get('workspace').selected;
   ui.offlineWorkspace.value = selections.has(requested) ? requested : selections.has(stored) ? stored : 'favorites';
@@ -51,11 +64,11 @@
       const favorites = B.storage.get('favorites'); const set = new Set(favorites);
       return [...new Set([...B.storage.get('favoriteOrder').filter(id => set.has(id)), ...favorites])].map(id => catalog.get(id)).filter(Boolean);
     }
-    return (groups.get(selection.slice(6))?.repos || []).filter(repo => catalog.get(repo.label) === repo);
+    return (groups.get(selection.slice(6))?.repos || []).filter(repo => catalog.get(repoId(repo)) === repo);
   }
   function entries() {
     return members().map(repo => {
-      const description = descriptions.get(repo.label) || B.offline.describe(repo), record = installed.get(repo.label);
+      const description = descriptions.get(repoId(repo)) || B.offline.describe(repo), record = installed.get(repoId(repo));
       return { repo, description, record, state: B.offline.status(description,record) };
     });
   }
@@ -86,6 +99,7 @@
     if (Number.isFinite(description.checkedAt)) status.append(node('small','','Geprüft: ' + new Date(description.checkedAt).toLocaleString('de-DE', {dateStyle:'short',timeStyle:'short'})));
     if (description.reason) status.append(node('small','',description.reason));
     const metadata = description.pkg || record;
+    if (metadata?.external) status.append(node('small','','Externe App · isolierter Offline-Start (statische Ressourcen; kein Origin-Speicher).'));
     if (metadata?.mode === 'partial') status.append(node('small','','Teilweiser Offlinebetrieb'));
     if (metadata?.limitations?.length) status.append(node('small','',metadata.limitations.join(' · '))); 
     const actions = node('div','offline-row-actions');
@@ -149,9 +163,11 @@
   // All other UI refreshes read the cached descriptions and installed-package index.
   function refresh(mode = 'cache') {
     if (busy) return Promise.resolve();
+    const changed = loadCatalog();
+    if (changed) { populateSelections(); syncLink(); descriptions.clear(); }
     const selection = ui.offlineWorkspace.value;
     const force = mode === 'manual';
-    if (!force && activeRefresh?.selection === selection && (mode === 'cache' || activeRefresh.mode !== 'cache')) return activeRefresh.promise;
+    if (!changed && !force && activeRefresh?.selection === selection && (mode === 'cache' || activeRefresh.mode !== 'cache')) return activeRefresh.promise;
     const token = ++revision;
     const allowNetwork = mode !== 'cache' && navigator.onLine;
     const job = { selection, force, mode, allowNetwork };
@@ -165,12 +181,12 @@
     try {
       const list = await B.offline.request('list');
       if (token !== revision) return;
-      installed = new Map(list.filter(r => catalog.has(r.id)).map(r => [r.id,r])); available = true; checked = true;
+      installed = new Map([...B.offline.recordMap(list, [...catalog.values()])].filter(([id]) => catalog.has(id))); available = true; checked = true;
       if (!busy) setNotice('');
     } catch (error) {
       const list = await B.offline.snapshot().catch(() => []);
       if (token !== revision) return;
-      installed = new Map(list.filter(r => catalog.has(r.id)).map(r=>[r.id,r])); available = false; checked = true;
+      installed = new Map([...B.offline.recordMap(list, [...catalog.values()])].filter(([id]) => catalog.has(id))); available = false; checked = true;
       setNotice(error.message);
     }
     render(); storageStatus();
@@ -184,11 +200,11 @@
         try {
           description = available ? await B.offline.discover(repo,{force,cacheOnly:!allowNetwork || !navigator.onLine}) : await B.offline.cachedDescription(repo);
         } catch (error) {
-          description = descriptions.get(repo.label) || await B.offline.cachedDescription(repo).catch(() => null);
+          description = descriptions.get(repoId(repo)) || await B.offline.cachedDescription(repo).catch(() => null);
           if (!description || description.kind === 'candidate') description = {...B.offline.describe(repo), kind:'unknown', reason:error.message};
         }
         if (token !== revision) return;
-        descriptions.set(repo.label,description);
+        descriptions.set(repoId(repo),description);
         render();
       }
     }));
@@ -200,18 +216,18 @@
     busy = true; ++revision; setNotice(''); ui.operationPanel.hidden = false; render();
     let succeeded = 0; const errors = [];
     for (let i=0;i<items.length;i++) {
-      const item = items[i], label = item.repo.label;
+      const item = items[i], label = item.repo.label, id = repoId(item.repo);
       ui.operationText.textContent = `${i+1}/${items.length} · ${label} · ${installing ? 'Dateien werden gespeichert …' : 'Dateien werden entfernt …'}`;
       ui.operationProgress.max = items.length; ui.operationProgress.value = i;
       try {
         if (installing) {
-          const result = await B.offline.request('install',{repo:{label:item.repo.label,url:item.repo.url}},p=>{
+          const result = await B.offline.request('install',{repo:{id:item.repo.id,label:item.repo.label,url:item.repo.url,boiler_room_pwa:item.repo.boiler_room_pwa}},p=>{
             ui.operationText.textContent = `${i+1}/${items.length} · ${label} · ${B.offline.progressLabel(p)}`;
             if (p.fallbackReason) ui.operationText.textContent += ` · ZIP-Fallback: ${p.fallbackReason}`;
             ui.operationProgress.value = i + (p.total > 0 ? p.done / p.total : 0);
-          }); installed.set(label,result);
-          descriptions.set(label, {kind:'package', pkg:result, checkedAt:descriptions.get(label)?.checkedAt});
-        } else { await B.offline.request('remove',{id:label}); installed.delete(label); }
+          }); installed.set(id,result);
+          descriptions.set(id, {kind:'package', pkg:result, checkedAt:descriptions.get(id)?.checkedAt});
+        } else { await B.offline.request('remove',{id:item.record?.id || id}); installed.delete(id); }
         succeeded++;
       } catch (error) { errors.push(`${label}: ${error.message}`); }
       ui.operationProgress.value = i+1; render();

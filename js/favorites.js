@@ -2,7 +2,7 @@
 (function (B) {
   'use strict';
 
-  const repos = B.data.repos;
+  const repoId = B.data.repoId;
   const updateFavCount = () => B.filters?.updateFavCount();
 
   let favorites = new Set();
@@ -37,7 +37,7 @@
   // Entfernt Labels aus Favoriten & Reihenfolge, die es in `repos` nicht (mehr) gibt.
   // Gibt zurück, ob etwas geändert wurde.
   function sanitizeFavorites() {
-    const validLabels = new Set(repos.map(r => r.label));
+    const validLabels = new Set(B.data.allRepos().map(repoId));
     let changed = false;
 
     // Favoriten säubern
@@ -82,7 +82,7 @@
     saveFavorites();
     syncFavOrder();
     updateFavCount();
-    if (B.toast) B.toast.showFavorite(label, added);
+    if (B.toast) B.toast.showFavorite(B.data.allRepos().find(repo => repoId(repo) === label)?.label || label, added);
     return added;
   }
 

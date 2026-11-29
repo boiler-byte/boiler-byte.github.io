@@ -42,15 +42,6 @@
         </svg>
         <span class="platform-tab-label">Bibliothek</span>
       </button>
-      <button type="button" class="platform-tab" data-section="launcher">
-        <svg class="platform-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <rect x="4" y="4" width="6" height="6" rx="2"></rect>
-          <rect x="14" y="4" width="6" height="6" rx="2"></rect>
-          <rect x="4" y="14" width="6" height="6" rx="2"></rect>
-          <rect x="14" y="14" width="6" height="6" rx="2"></rect>
-        </svg>
-        <span class="platform-tab-label">Launcher</span>
-      </button>
       <button type="button" class="platform-tab" data-section="about">
         <svg class="platform-tab-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <circle cx="12" cy="12" r="9"></circle>
@@ -97,57 +88,15 @@
     <p class="library-summary" id="librarySummary" aria-live="polite"></p>
     <main class="grid" id="repoGrid"></main>
     </div>
-    <section id="launcherPage" class="launcher-page" hidden aria-label="Launcher">
-      <p class="visually-hidden" id="launcherOrderStatus" aria-live="polite" aria-atomic="true"></p>
-      <div class="grid launcher-app-grid" id="launcherGrid"></div>
-      <div class="launcher-actions">
-        <div class="launcher-start-actions">
-          <div class="launcher-info-wrap" id="launcherInfoWrap">
-            <button type="button" class="launcher-info-button" id="launcherInfoButton"
-                    aria-label="Hinweise zur Launcher-Sortierung" aria-describedby="launcherHint"
-                    aria-controls="launcherHint" aria-expanded="false">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false">
-                <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r=".7" fill="currentColor" stroke="none"/>
-              </svg>
-            </button>
-            <p class="launcher-hint" id="launcherHint" role="tooltip" hidden>App-Symbole gedrückt halten und verschieben, um die Reihenfolge anzupassen.</p>
-          </div>
-          <a class="launcher-workspace-button" id="launcherWorkspaceButton" href="workspace/index.html" title="Workspace öffnen" aria-label="Workspace öffnen">
-            <svg class="launcher-workspace-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-              <path d="M9 4v16M13 9h4M13 13h4"></path>
-            </svg>
-            <span>Workspace</span>
-          </a>
-        </div>
-        <div class="launcher-add-wrap" id="launcherAddWrap">
-          <button type="button" class="launcher-add-button" id="launcherAddButton"
-                  aria-haspopup="dialog" aria-controls="launcherAddMenu" aria-expanded="false">+ App</button>
-          <button type="button" class="launcher-view-btn launcher-manage-btn" id="launcherManageButton" aria-controls="launcherGrid" aria-pressed="false" aria-label="Verwalten"><svg class="launcher-manage-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.7 3h4.6l.6 2.5 1.5.9 2.5-.7 2.3 4-1.9 1.8v1.8l1.9 1.8-2.3 4-2.5-.7-1.5.9-.6 2.5H9.7l-.6-2.5-1.5-.9-2.5.7-2.3-4 1.9-1.8v-1.8L2.8 9.7l2.3-4 2.5.7 1.5-.9L9.7 3Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"/></svg><span>Verwalten</span></button>
-          <div class="launcher-add-menu" id="launcherAddMenu" role="dialog"
-               aria-label="App zum Launcher hinzufügen" hidden>
-            <div class="launcher-add-header">
-              <div class="launcher-add-search search-wrap" id="launcherAddSearchWrap">
-                <input type="search" class="search-input" id="launcherAddSearch"
-                       placeholder="Apps suchen…" aria-label="Apps zum Hinzufügen durchsuchen"
-                       aria-controls="launcherAddGroups" enterkeyhint="search" autocomplete="off">
-                <span class="search-icon" aria-hidden="true">⌕</span>
-                <button type="button" class="search-clear" id="launcherAddSearchClear"
-                        aria-label="Suche leeren">✕</button>
-              </div>
-              <button type="button" class="launcher-add-close" id="launcherAddClose"
-                      aria-label="App-Auswahl schließen">×</button>
-            </div>
-            <div id="launcherAddGroups" class="launcher-add-groups"></div>
-          </div>
-        </div>
-      </div>
-    </section>
     <section id="aboutPage" class="about-page" aria-label="Über den Boiler Room" hidden>
       <div class="about-content">
         <h2>Über den Boiler Room</h2>
         <p class="hero-claim">Eine kuratierte Sammlung von Tools, Games &amp; Experimenten — direkt aus dem Maschinenraum.</p>
         <p>Kennen Sie das Problem? Sie mögen kleine Knobelspiele, meiden aber den Playstore, weil das einfach nur klebrige Upselling-Werbeseuche ist? Sie meiden nützliche Tools, weil die mentalen Kosten von Google zu hoch sind? Herzlich Willkommen, Sie sind einer von vielen!</p>
+        <h3>Der Workspace — ein WebOS?</h3>
+        <p>Warum eigentlich für jedes kleine Tool eine App installieren? Und warum für jede App wieder eine neue Oberfläche lernen, um sie zu finden und zu starten? Der Browser ist längst mehr als ein Fenster ins Internet. Der Workspace versteht ihn als Arbeitsumgebung: die eigenen Lieblings-Tools, Spiele und Web-Apps an einem Ort, ohne Umweg über einen App-Store.</p>
+        <p>Sie stellen sich Ihren Maschinenraum selbst zusammen. Favoriten, Gruppen und eigene Web-Apps bilden Ihren Workspace. Wer mag, installiert ihn als Web-App; kompatible Apps lassen sich auch für den Offlinebetrieb bereithalten. Kein neues Betriebssystem, sondern die Idee eines WebOS — das Web als Plattform, der Browser als Laufzeit und Sie am Steuer.</p>
+        <p><a class="about-workspace-link" href="workspace/index.html">Zum Workspace</a></p>
       </div>
     </section>
   </div>
@@ -176,8 +125,6 @@
   <script src="js/search.js"></script>
   <script src="js/cards.js"></script>
   <script src="js/discover-preview.js"></script>
-  <script src="js/launcher.js"></script>
-  <script src="js/drag.js"></script>
   <script src="js/focus.js"></script>
   <script src="js/render.js"></script>
   <script src="js/views.js"></script>

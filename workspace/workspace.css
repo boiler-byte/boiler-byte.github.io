@@ -202,7 +202,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 #installWorkspace { background: var(--accent); color: var(--bg); }
 #installWorkspace:disabled { opacity: .5; cursor: default; }
 .toolbar-install-help { margin: 0; padding: 4px 9px 8px; color: var(--muted); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
-#boilerRoomLink .brand-mark { width: 28px; height: 28px; border-radius: 7px; font-size: 14px; }
+.current[href] { border-radius: 8px; }
+.current[href]:hover .brand-mark { border-color: var(--accent-muted); color: var(--accent); }
+.current[href]:hover h1 { color: var(--accent-muted); }
 .toolbar-position-toggle { border: 1px solid var(--border); background: var(--surface); }
 .toolbar-position-toggle:hover { border-color: var(--accent-muted); color: var(--accent); }
 .toolbar-position-toggle > svg { color: var(--muted); }
@@ -259,3 +261,44 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 @media (prefers-reduced-motion: reduce) { .favorite-exit-layer { display: none; } }
 
 .toolbar-menu-footer .worker-version { font-size: 11px; padding: 4px 9px; margin: 0; overflow-wrap: anywhere; }
+
+/* v53: Custom-App dialog, matching the workspace theme. */
+.custom-app-dialog { color: var(--text); background: var(--toolbar); border: 1px solid var(--border); border-radius: 18px; width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 0; box-shadow: 0 20px 80px #0009; overflow: auto; }
+.custom-app-dialog::backdrop { background: #080a0dbd; backdrop-filter: blur(3px); }
+.custom-app-form { display: grid; gap: 7px; padding: 20px; }
+.custom-app-form header, .custom-app-form footer { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.custom-app-form header { margin-bottom: 5px; }
+.custom-app-form h2 { font-size: 21px; margin: 0; letter-spacing: -.025em; }
+.custom-app-form label, .custom-app-form legend { font-weight: 600; }
+.custom-app-form small { font-size: 11px; color: var(--muted); font-weight: 400; }
+.custom-app-form input:not([type="checkbox"]):not([type="file"]) { min-width: 0; width: 100%; padding: 10px; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; outline: none; font-size: 16px; }
+.custom-app-form input:not([type="checkbox"]):focus { border-color: var(--accent); }
+.custom-app-form input[readonly] { color: var(--muted); font-size: 12px !important; }
+.custom-app-form input::placeholder { color: #8993a2; }
+.custom-field-row { display: flex; align-items: center; gap: 7px; }
+.custom-secondary, .custom-primary, .custom-file-label { border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--surface); padding: 9px 12px; font-size: 13px; white-space: nowrap; font-weight: 500 !important; cursor: pointer; text-align: center; }
+.custom-primary { color: #09151b; background: var(--accent); border-color: var(--accent); font-weight: 600 !important; }
+.custom-secondary:hover, .custom-file-label:hover { border-color: var(--accent-muted); }
+.custom-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.custom-switch-row small { display: block; }
+.custom-switch { appearance: none; position: relative; background: #373e48; width: 44px; height: 25px; border-radius: 20px; margin: 0; cursor: pointer; flex: none; }
+.custom-switch::before { content: ''; position: absolute; width: 19px; height: 19px; border-radius: 50%; top: 3px; left: 3px; background: #fff; transition: transform .15s; }
+.custom-switch:disabled { opacity: .5; cursor: default; }
+.custom-image-field:disabled .custom-file-label, .custom-image-field:disabled .custom-secondary { opacity: .5; cursor: default; }
+.custom-switch:checked { background: var(--accent-muted); }
+.custom-switch:checked::before { transform: translateX(19px); background: #0a1920; }
+.custom-switch:focus-visible, .custom-file-input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.custom-image-field { min-width: 0; border: 1px solid var(--border); border-radius: 10px; margin: 0 0 5px; padding: 10px; }
+.custom-image-row { display: flex; align-items: start; gap: 10px; margin-bottom: 6px; }
+.custom-image-preview { position: relative; width: 72px; height: 72px; flex: none; display: grid; place-items: center; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; font-size: 28px; color: var(--muted); }
+.custom-image-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.custom-image-options { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.custom-image-buttons { flex-wrap: wrap; }
+.custom-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.custom-image-buttons:has(.custom-file-input:focus-visible) .custom-file-label { outline: 2px solid var(--accent); }
+.custom-text-button { background: none; border: 0; color: var(--muted); font-size: 12px; padding: 2px 0; text-align: left; justify-self: start; }
+.custom-status, .custom-error { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.custom-status:empty { display: none; }
+.custom-error { color: #ffb0a0; }
+.custom-app-form footer { justify-content: flex-end; margin-top: 8px; }
+@media (max-width: 450px) { .custom-app-form { padding: 15px; } .custom-image-preview { width: 58px; height: 58px; } .custom-image-buttons { gap: 5px; } }

@@ -1,0 +1,5 @@
+html, body { width: 100%; height: 100%; margin: 0; background: #101216; color: #eaeef2; font: 15px system-ui, sans-serif; }
+body { display: flex; align-items: center; justify-content: center; }
+#externalOfflineStatus { max-width: 42rem; padding: 1.5rem; text-align: center; }
+#externalOfflineFrame { display: block; border: 0; width: 100%; height: 100%; background: white; }
+[hidden] { display: none !important; }

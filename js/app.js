@@ -8,27 +8,23 @@
     B.favorites.sanitize();
     B.favorites.syncOrder();
     B.views.load();
-    B.launcher.loadView();
     B.filters.renderChips();
     B.views.applyClasses();
     B.platform.init();
-    B.launcher.setup();
     B.filters.setup();
     B.search.setup();
     B.views.setup();
-    B.drag.setup();
     B.navigation.initialize();
     function refreshExternalFavorites() {
-      const before = JSON.stringify(B.favorites.getOrder());
       B.favorites.load();
       B.favorites.loadOrder();
-      if (before === JSON.stringify(B.favorites.getOrder())) return;
       B.filters.updateFavCount();
-      if (B.state.section === 'launcher') B.renderer.renderLauncher();
+      const labels = new Map(B.data.allRepos().map(repo => [B.data.repoId(repo), repo.label]));
       document.querySelectorAll('.card[data-label] .fav-btn').forEach(button => {
         const label = button.closest('.card').dataset.label;
-        B.cards.syncFavoriteButton(button, B.favorites.isFavorite(label), label);
+        B.cards.syncFavoriteButton(button, B.favorites.isFavorite(label), labels.get(label) || label);
       });
+      B.discover.refreshFavorites();
     }
     window.addEventListener('storage', event => {
       if (event.key === 'boilerRoom' || event.key === null) refreshExternalFavorites();
