@@ -24,7 +24,11 @@
 <body>
   <div class="container">
     <header class="hero">
-      <h1>der Boiler Room</h1>
+      <h1 id="heroTitle"><button type="button" id="titleSearchOpen" class="title-search-open" aria-label="der Boiler Room – Allgemeine Suche öffnen" aria-controls="titleSearchWrap" aria-expanded="false">der Boiler Room <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button></h1>
+      <div id="titleSearchWrap" class="title-search-wrap" role="search" hidden>
+        <input type="search" id="titleSearchInput" class="search-input" placeholder="Bibliothek durchsuchen…" aria-label="Allgemeine Suche" enterkeyhint="search" autocomplete="off">
+        <button type="button" id="titleSearchClose" class="title-search-close" aria-label="Suche schließen" title="Suche schließen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
       <span class="watermark" aria-hidden="true">db</span>
     </header>
 

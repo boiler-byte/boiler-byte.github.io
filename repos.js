@@ -22,7 +22,7 @@ const originrepos = [
     groups: ['casual'],
     url: 'https://boiler-byte.github.io/Memory/',
     year: 2026,
-    tags: ['Gedächtnistraining', 'Mobil', 'Looney Tunes', 'Bugs Bunny', 'Die Simpsons', 'Familie Feuerstein']
+    tags: ['Gedächtnistraining', 'Looney Tunes', 'Bugs Bunny', 'Die Simpsons', 'Familie Feuerstein']
 },
 {
     label: "Sudoku",
@@ -107,7 +107,7 @@ const originrepos = [
     groups: ['casual' ],
     url: 'https://boiler-byte.github.io/Snake/',
     year: 2026,
-    tags: ['Mobile', 'Classic', 'Nokia']
+    tags: ['Classic', 'Nokia']
 },
 {
     label: "Dame",
@@ -118,7 +118,7 @@ const originrepos = [
     groups: ['multiplayer','casual'],
     url: 'https://boiler-byte.github.io/Dame/',
     year: 2026,
-    tags: ['2-Spieler', 'Brettspiel', 'Mobil'],
+    tags: ['2-Spieler', 'Brettspiel'],
 },
 {
     label: "Puzzle",
@@ -162,6 +162,7 @@ const originrepos = [
     preview: 'img/app/gluecksrad-preview.webp',
     description: 'Für bis zu 3 Spieler.',
     type: 'game',
+    boiler_room_pwa: true,
     groups: ['multiplayer'],
     featured: 'wide',
     url: 'https://boiler-byte.github.io/Gluecksrad/',
@@ -211,7 +212,7 @@ const originrepos = [
     groups: ['tool'],
     url: 'https://boiler-byte.github.io/filesync/',
     year: 2026,
-    tags: ['WebRTC', 'Lokal']
+    tags: ['WebRTC']
 },
 {
     label: "Würfelpoker",
@@ -291,7 +292,7 @@ const originrepos = [
     status: 'beta',
     url: 'https://boiler-byte.github.io/Pong/',
     year: 2026,
-    tags: ['Mobile', 'Classic', 'Atari']
+    tags: ['Classic', 'Atari']
 },
 {
     label: "Typeshooter",
@@ -453,7 +454,7 @@ const originrepos = [
     groups: ['dev'],
     url: 'https://boiler-byte.github.io/prettycode/',
     year: 2026,
-    tags: ['Lokal', 'Effizient']
+    tags: ['Effizient']
 },
 {
     label: "Diashow",
@@ -474,7 +475,7 @@ const originrepos = [
     groups: ['tool'],
     url: 'https://boiler-byte.github.io/QRCode/',
     year: 2026,
-    tags: ['Lokal', 'Sensible Daten']
+    tags: ['Sensible Daten']
 },
 {
     label: "Clipwerk",
@@ -486,7 +487,7 @@ const originrepos = [
     groups: ['creative'],
     url: 'https://boiler-byte.github.io/Clipwerk/',
     year: 2026,
-    tags: ['Lokal', 'Mobil']
+    tags: []
 },
 {
     label: "Authenticator",
@@ -498,7 +499,7 @@ const originrepos = [
     groups: ['alltag'],
     url: 'https://boiler-byte.github.io/Authenticator/',
     year: 2026,
-    tags: ['Lokal', 'Sensible Daten']
+    tags: ['Sensible Daten']
 },
 // {
 //     label: "Comic Reader",

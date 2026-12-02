@@ -553,3 +553,74 @@
   .hero { min-height: 260px; }
 }
 
+
+
+/* v67: Allgemeine Suche im Titel, mit temporaerer reiner Trefferansicht. */
+.title-search-open {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.title-search-open svg {
+  display: inline-block;
+  width: .56em;
+  height: .56em;
+  vertical-align: .05em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.title-search-open:focus-visible, .title-search-close:focus-visible {
+  outline: 2px solid var(--text-muted);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.title-search-wrap { position: relative; width: min(100%, 900px); }
+.title-search-wrap .search-input {
+  min-height: 48px;
+  font-size: clamp(16px, 2.4vw, 24px);
+  padding: .7rem 3.4rem .7rem 1.15rem;
+}
+.title-search-wrap .search-input:focus {
+  border-color: var(--violet-base);
+  box-shadow: 0 0 16px var(--violet-dim);
+}
+.title-search-wrap .search-input::-webkit-search-cancel-button { display: none; }
+.title-search-close {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.title-search-close svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.title-search-close:hover { color: var(--text-primary); }
+.title-search-results .hero { min-height: 0; padding: 1.25rem 0 1.5rem; }
+.title-search-results .watermark,
+.title-search-results .platform-nav,
+.title-search-results #libraryPage .filter-bar,
+.title-search-results .library-summary,
+.title-search-results footer { display: none; }

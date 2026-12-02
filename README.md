@@ -1,16 +1,25 @@
-# Boiler Room – App-Plattform v65
+# Boiler Room – App-Plattform v67
 
 Vanilla JavaScript mit **klassischen `<script src="...">`-Dateien**. Keine ES-Module, keine Abhaengigkeiten, kein Build-Prozess.
 
 ## Installation
 
-Inhalt des ZIPs über den bisherigen v64-Projektstand kopieren. Die produktive `repos.js` (Plural) im Stammverzeichnis **erhalten** (die Workspace-Zuordnungen koennen wie unten beschrieben umbenannt werden). Sie wird von `index.html` weiterhin vor allen Modulen geladen:
+Inhalt des ZIPs über den bisherigen v66-Projektstand kopieren. Die produktive `repos.js` (Plural) im Stammverzeichnis **erhalten** (die Workspace-Zuordnungen koennen wie unten beschrieben umbenannt werden). Sie wird von `index.html` weiterhin vor allen Modulen geladen:
 
 ```html
 <script src="repos.js"></script>
 ```
 
 Ihre `originrepos` und `originrepogroups` haben weiterhin Vorrang vor den Fallback-Daten in `js/data.js`. Die Datei `repos.js` sowie eigene `img/`, `fonts/`, `icons/` und `manifest.json` sind nicht Teil dieses ZIPs und duerfen auf dem Host nicht geloescht werden.
+
+## Neu in v67: Allgemeine Suche im Titel
+
+- Klick auf „der Boiler Room“ oder die Lupe ersetzt den Titel durch ein Suchfeld mit sofortigem Fokus. Erst bei Suchtext erscheint die Bibliothek ohne Hauptnavigation, Filterleiste, Trefferzähler und Footer.
+- Die Titel-Suche verwendet dieselbe Bibliotheks-Relevanzsuche für Apps und Gruppen, unabhängig vom zuvor ausgewählten Typfilter. Die bestehende Karten-, Listen- oder Icon-Ansicht bleibt erhalten.
+- Löschen des gesamten Suchtexts, X oder Escape schließen die Titel-Suche und stellen den vorherigen Bereich, Filter, lokalen Suchtext und die Scrollposition wieder her. Der temporäre Bereich wird nicht als zuletzt geöffneter Bereich gespeichert; keine zusätzlichen History-Einträge.
+- Shell-Cache `shell-v67`, Worker-Version `v67`. Chromium-Regression bei 320/390/1280 px mit Test-Repos und Gruppen; bisherige Bibliotheks- und Entdecken-Tests sowie Node-Tests erfolgreich. Der Service-Worker-Live-Test war wegen gesperrtem localhost-Zugriff in der QA-Umgebung nicht ausführbar.
+
+## Versionshistorie (v66 und älter)
 
 ## Neu in v65: Workspace – neue Custom-Apps unter „Zuletzt verwendet“
 

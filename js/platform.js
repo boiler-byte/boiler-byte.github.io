@@ -4,12 +4,12 @@
   const s = B.state;
   const sections = new Set(['discover', 'library', 'about']);
 
-  function switchTo(section) {
+  function switchTo(section, { persist = true, preserveDiscover = false } = {}) {
     if (!sections.has(section)) return;
     if (section !== 'library') B.views.closeMenus();
     if (section !== 'discover') B.discoverPreview.close();
     s.section = section;
-    B.storage.set('lastSection', section);
+    if (persist) B.storage.set('lastSection', section);
     B.dom.discoverPage.hidden = section !== 'discover';
     B.dom.libraryPage.hidden = section !== 'library';
     B.dom.aboutPage.hidden = section !== 'about';
@@ -20,7 +20,10 @@
       else tab.removeAttribute('aria-current');
     });
 
-    if (section === 'discover') B.discover.render();
+    if (section === 'discover') {
+      if (preserveDiscover) B.discover.refreshFavorites();
+      else B.discover.render();
+    }
     if (section === 'library') {
       B.renderer.renderRepos();
       B.focus.refresh();
@@ -57,7 +60,10 @@
     window.addEventListener('blur', clearTouchPress);
     nav.addEventListener('click', e => {
       const tab = e.target.closest('[data-section]');
-      if (tab) switchTo(tab.dataset.section);
+      if (tab) {
+        B.search.closeTitleSearch(false);
+        switchTo(tab.dataset.section);
+      }
     });
     B.filters.updateFavCount();
     const previous = B.storage.get('lastSection');

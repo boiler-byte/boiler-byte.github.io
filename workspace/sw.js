@@ -6,7 +6,7 @@ const M = self.BoilerRoomOfflineModel;
 const scope = new URL(self.registration.scope);
 const url = path => new URL(path, scope).href;
 const prefix = M.prefix(scope);
-const WORKER_VERSION = 'v66';
+const WORKER_VERSION = 'v67';
 const shellCache = `${prefix}shell-${WORKER_VERSION}`;
 const dataCache = `${prefix}data-v1`;
 const indexCache = `${prefix}offline-index-v1`;
