@@ -501,16 +501,16 @@ const originrepos = [
     year: 2026,
     tags: ['Sensible Daten']
 },
-// {
-//     label: "Comic Reader",
-//     img: 'img/comicreader.png',
-//     status: 'alpha',
-//     description: 'Comics lesen.',
-//     type: 'tool',
-//     url: 'https://boiler-byte.github.io/comicreader/',
-//     year: 2026,
-//     tags: ['Lokal', 'zip', 'cbz', 'pdf']
-// },
+{
+    label: "Comic Reader",
+    img: 'img/comicreader.png',
+    status: 'beta',
+    description: 'ZIP oder CBZ laden und weiter lesen.',
+    type: 'tool',
+    url: 'https://boiler-byte.github.io/comicreader/',
+    year: 2026,
+    tags: ['Lokal', 'zip', 'cbz']
+},
 // {
 //     label: "Haushalts-Durchblick",
 //     img: 'img/haushaltsdurchblick.png',
