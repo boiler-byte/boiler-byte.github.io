@@ -503,10 +503,10 @@ const originrepos = [
 },
 {
     label: "Zeitkreis",
-    img: 'img/zeitkreis.png',
+    img: 'img/app/zeitkreis.png',
     description: 'Fortsetzbare Timer für Aufgaben.',
     type: 'tool',
-    url: 'https://boiler-byte.github.io/comicreader/',
+    url: 'https://boiler-byte.github.io/Zeitkreis/',
     year: 2026,
     tags: ['Timer', 'Eieruhr', 'Plank' ]
 },
