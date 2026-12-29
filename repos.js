@@ -429,7 +429,7 @@ const originrepos = [
     preview: 'img/app/countdown-preview.webp',
     description: 'Countdowns mit Bildern (aus der Zwischenablage), Wiederholungen, Vorlagen, smarter Sortierung.',
     type: 'tool',
-    groups: ['alltag','dev'],
+    groups: ['alltag'],
     url: 'https://boiler-byte.github.io/Countdown/',
     year: 2026,
     tags: ['Sonstiges']
@@ -455,6 +455,17 @@ const originrepos = [
     url: 'https://boiler-byte.github.io/prettycode/',
     year: 2026,
     tags: ['Effizient']
+},
+{
+    label: "Nummernklar",
+    img: 'img/app/Nummernklar-preview.webp',
+    preview: 'img/app/Nummernklar-preview.webp',
+    description: 'Extrahiert IMEI, RFID oder Seriennummern aus Bildern.',
+    type: 'tool',
+    groups: ['dev'],
+    url: 'https://boiler-byte.github.io/Nummernklar/',
+    year: 2026,
+    tags: ['OCR', 'Bild', 'Zahlen']
 },
 {
     label: "Diashow",
