@@ -458,8 +458,8 @@ const originrepos = [
 },
 {
     label: "Nummernklar",
-    img: 'img/app/Nummernklar-preview.webp',
-    preview: 'img/app/Nummernklar-preview.webp',
+    img: 'img/app/nummernklar-preview.webp',
+    preview: 'img/app/nummernklar-preview.webp',
     description: 'Extrahiert IMEI, RFID oder Seriennummern aus Bildern.',
     type: 'tool',
     groups: ['dev'],
